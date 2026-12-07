@@ -1,0 +1,3526 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>МЕТРОИД: КИБЕР-ЯДРО</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Roboto+Mono:wght@500;700&display=swap');
+
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            background-color: #05060a;
+            color: #e0f2fe;
+            font-family: 'Press Start 2P', monospace;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100vh;
+            width: 100vw;
+            touch-action: none;
+        }
+
+        #game-wrapper {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            max-width: 1280px;
+            max-height: 800px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #000;
+            box-shadow: 0 0 40px rgba(0, 180, 255, 0.25);
+            border: 2px solid #1e293b;
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            image-rendering: pixelated;
+        }
+
+        /* ЭЛТ сканлайны */
+        .crt-overlay {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: linear-gradient(rgba(18, 16, 16, 0) 50%, rgba(0, 0, 0, 0.22) 50%);
+            background-size: 100% 4px;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* Модальные окна поверх Canvas */
+        .overlay-screen {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(5, 8, 18, 0.91);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 60;
+            padding: 16px;
+            text-align: center;
+            backdrop-filter: blur(4px);
+            overflow-y: auto;
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        h1 {
+            font-size: clamp(20px, 3.8vw, 42px);
+            color: #38bdf8;
+            text-shadow: 0 0 15px #0284c7, 4px 4px 0px #0f172a;
+            margin-bottom: 8px;
+            letter-spacing: 2px;
+        }
+
+        .subtitle {
+            font-size: clamp(9px, 1.4vw, 13px);
+            color: #f97316;
+            margin-bottom: 18px;
+            letter-spacing: 1px;
+        }
+
+        /* Селектор сложности */
+        .difficulty-panel {
+            background: rgba(15, 23, 42, 0.95);
+            border: 2px solid #38bdf8;
+            border-radius: 8px;
+            padding: 12px 16px;
+            max-width: 740px;
+            width: 100%;
+            margin-bottom: 16px;
+        }
+
+        .difficulty-buttons {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 10px 0;
+        }
+
+        .diff-btn {
+            background: #1e293b;
+            border: 2px solid #475569;
+            color: #94a3b8;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(10px, 1.3vw, 12px);
+            padding: 10px 14px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .diff-btn:hover {
+            border-color: #38bdf8;
+            color: #fff;
+        }
+
+        .diff-btn.active-easy {
+            background: linear-gradient(180deg, #15803d 0%, #166534 100%);
+            border-color: #4ade80;
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(74, 222, 128, 0.5);
+        }
+
+        .diff-btn.active-normal {
+            background: linear-gradient(180deg, #0369a1 0%, #075985 100%);
+            border-color: #38bdf8;
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(56, 189, 248, 0.5);
+        }
+
+        .diff-btn.active-hard {
+            background: linear-gradient(180deg, #b91c1c 0%, #991b1b 100%);
+            border-color: #f87171;
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(248, 113, 113, 0.5);
+        }
+
+        #diff-desc {
+            font-family: 'Roboto Mono', monospace;
+            font-size: clamp(11px, 1.3vw, 13px);
+            color: #cbd5e1;
+            margin-top: 6px;
+        }
+
+        .controls-box {
+            background: rgba(15, 23, 42, 0.9);
+            border: 2px solid #334155;
+            border-radius: 8px;
+            padding: 14px 18px;
+            max-width: 740px;
+            width: 100%;
+            margin-bottom: 18px;
+            text-align: left;
+            font-family: 'Roboto Mono', monospace;
+            font-size: clamp(11px, 1.3vw, 14px);
+            line-height: 1.6;
+            box-shadow: inset 0 0 20px rgba(0,0,0,0.6);
+        }
+
+        .controls-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+            gap: 8px 16px;
+        }
+
+        .key-badge {
+            display: inline-block;
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-bottom-width: 3px;
+            color: #38bdf8;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            font-size: 0.9em;
+        }
+
+        .btn-retro {
+            background: linear-gradient(180deg, #ea580c 0%, #c2410c 100%);
+            color: #fff;
+            border: 2px solid #fdba74;
+            border-radius: 6px;
+            padding: 13px 24px;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(11px, 1.6vw, 15px);
+            cursor: pointer;
+            box-shadow: 0 5px 0 #7c2d12, 0 0 20px rgba(234, 88, 12, 0.5);
+            transition: transform 0.1s, filter 0.1s;
+            margin: 5px;
+        }
+
+        .btn-retro:hover {
+            filter: brightness(1.15);
+            transform: translateY(-2px);
+        }
+
+        .btn-retro:active {
+            transform: translateY(3px);
+            box-shadow: 0 2px 0 #7c2d12;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(180deg, #0284c7 0%, #0369a1 100%);
+            border-color: #7dd3fc;
+            box-shadow: 0 5px 0 #0c4a6e, 0 0 15px rgba(2, 132, 199, 0.4);
+        }
+
+        .super-jump-btn {
+            background: #1e293b;
+            border: 2px solid #475569;
+            color: #94a3b8;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(10px, 1.3vw, 12px);
+            padding: 10px 16px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+            margin-top: 10px;
+        }
+
+        .super-jump-btn:hover {
+            border-color: #a855f7;
+            color: #fff;
+        }
+
+        .super-jump-btn.active {
+            background: linear-gradient(180deg, #7e22ce 0%, #6b21a8 100%);
+            border-color: #c084fc;
+            color: #ffffff;
+            box-shadow: 0 0 15px rgba(168, 85, 247, 0.55);
+        }
+
+        .mode-toggles-row {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin-top: 8px;
+            margin-bottom: 10px;
+        }
+
+        .audio-toggles-row {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            flex-wrap: wrap;
+            margin: 8px 0 12px 0;
+        }
+
+        .audio-btn {
+            background: #1e293b;
+            border: 2px solid #38bdf8;
+            color: #e0f2fe;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(9px, 1.1vw, 11px);
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .audio-btn.off {
+            border-color: #ef4444;
+            color: #fca5a5;
+            background: rgba(127, 29, 29, 0.35);
+        }
+
+        .dev-panel {
+            background: rgba(15, 23, 42, 0.92);
+            border: 2px solid #f59e0b;
+            border-radius: 8px;
+            padding: 10px 14px;
+            max-width: 740px;
+            width: 100%;
+            margin-bottom: 12px;
+        }
+
+        .dev-btn {
+            background: #1e293b;
+            border: 2px solid #64748b;
+            color: #cbd5e1;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(8px, 1vw, 10px);
+            padding: 8px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.15s;
+        }
+
+        .dev-btn.active {
+            background: linear-gradient(180deg, #b45309 0%, #92400e 100%);
+            border-color: #fbbf24;
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(245, 158, 11, 0.55);
+        }
+
+        /* Уведомление о получении улучшения */
+        #upgrade-banner {
+            position: absolute;
+            top: 20%;
+            left: 50%;
+            transform: translateX(-50%);
+            background: rgba(10, 15, 30, 0.95);
+            border: 3px solid #38bdf8;
+            border-radius: 8px;
+            padding: 18px 26px;
+            text-align: center;
+            z-index: 55;
+            box-shadow: 0 0 30px rgba(56, 189, 248, 0.6);
+            max-width: 90%;
+            animation: pulseBorder 1.5s infinite;
+        }
+
+        @keyframes pulseBorder {
+            0%, 100% { border-color: #38bdf8; box-shadow: 0 0 25px rgba(56, 189, 248, 0.6); }
+            50% { border-color: #f97316; box-shadow: 0 0 35px rgba(249, 115, 22, 0.8); }
+        }
+
+        #upgrade-title {
+            color: #fbbf24;
+            font-size: clamp(13px, 1.9vw, 18px);
+            margin-bottom: 10px;
+        }
+
+        #upgrade-desc {
+            font-family: 'Roboto Mono', monospace;
+            color: #e2e8f0;
+            font-size: clamp(11px, 1.4vw, 14px);
+            line-height: 1.5;
+        }
+
+        /* Верхняя панель быстрых кнопок */
+        #top-controls {
+            position: absolute;
+            top: 10px;
+            left: 50%;
+            transform: translateX(-50%);
+            z-index: 45;
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .mini-btn {
+            background: rgba(15, 23, 42, 0.88);
+            border: 1px solid #475569;
+            color: #cbd5e1;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            padding: 6px 9px;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+        .mini-btn:hover, .mini-btn.active {
+            color: #fff;
+            border-color: #38bdf8;
+            background: rgba(2, 132, 199, 0.4);
+        }
+
+        /* =====================================================================
+           ПЕРЕРАБОТАННОЕ СЕНСОРНОЕ УПРАВЛЕНИЕ ДЛЯ ТЕЛЕФОНА
+           ===================================================================== */
+        #touch-controls {
+            display: none;
+            pointer-events: none;
+        }
+
+        #touch-controls.force-show {
+            display: block;
+        }
+
+        @media (pointer: coarse), (max-width: 900px) {
+            #touch-controls {
+                display: block;
+            }
+        }
+
+        /* Левый нижний блок: 4 крупные кнопки в ряд: [▲] [◄] [►] [▼] */
+        #dpad-strip {
+            position: fixed;
+            left: 14px;
+            bottom: 16px;
+            z-index: 50;
+            display: flex;
+            flex-direction: row;
+            align-items: center;
+            gap: 6px;
+            pointer-events: auto;
+            touch-action: none;
+        }
+
+        .dpad-btn {
+            width: clamp(58px, 11.5vw, 76px);
+            height: clamp(66px, 14vw, 84px);
+            background: rgba(10, 18, 34, 0.78);
+            border: 2.5px solid rgba(56, 189, 248, 0.65);
+            border-bottom-width: 4px;
+            border-radius: 12px;
+            color: #38bdf8;
+            font-family: 'Press Start 2P', monospace;
+            font-size: clamp(18px, 3.6vw, 24px);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(56, 189, 248, 0.15);
+            touch-action: none;
+            transition: transform 0.06s, background 0.06s, border-color 0.06s;
+        }
+
+        .dpad-btn .dpad-sub {
+            font-family: 'Roboto Mono', monospace;
+            font-size: 9px;
+            font-weight: 700;
+            opacity: 0.8;
+            letter-spacing: 0.5px;
+        }
+
+        /* Боковые кнопки (Вверх / Вниз) выделены янтарным акцентом */
+        .dpad-btn.outer-btn {
+            border-color: rgba(251, 191, 36, 0.65);
+            color: #fbbf24;
+            box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65), inset 0 0 12px rgba(251, 191, 36, 0.12);
+        }
+
+        .dpad-btn.pressed {
+            background: rgba(56, 189, 248, 0.55);
+            border-color: #ffffff;
+            color: #ffffff;
+            transform: scale(0.95) translateY(2px);
+            box-shadow: 0 0 18px rgba(56, 189, 248, 0.85);
+        }
+
+        .dpad-btn.outer-btn.pressed {
+            background: rgba(245, 158, 11, 0.55);
+            border-color: #ffffff;
+            color: #ffffff;
+            box-shadow: 0 0 18px rgba(251, 191, 36, 0.85);
+        }
+
+        /* Правый нижний кластер кнопок действий */
+        #action-cluster {
+            position: fixed;
+            right: 14px;
+            bottom: 16px;
+            z-index: 50;
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 8px;
+            pointer-events: auto;
+            touch-action: none;
+        }
+
+        .act-btn {
+            width: clamp(56px, 11vw, 66px);
+            height: clamp(56px, 11vw, 66px);
+            background: rgba(15, 23, 42, 0.82);
+            border: 2.5px solid #94a3b8;
+            border-bottom-width: 4px;
+            border-radius: 50%;
+            color: #fff;
+            font-family: 'Press Start 2P', monospace;
+            font-size: 9px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            line-height: 1.2;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.65);
+            touch-action: none;
+        }
+
+        .act-btn.pressed {
+            transform: scale(0.93) translateY(2px);
+            filter: brightness(1.4);
+            border-color: #ffffff;
+        }
+    </style>
+</head>
+<body>
+
+<div id="game-wrapper">
+    <canvas id="gameCanvas"></canvas>
+    <div class="crt-overlay"></div>
+
+    <!-- Верхняя панель быстрых кнопок -->
+    <div id="top-controls" class="hidden">
+        <button id="btn-mute" class="mini-btn">ЗВУК: ВКЛ</button>
+        <button id="btn-toggle-touch" class="mini-btn" title="Показать/скрыть сенсорные кнопки">🎮 КНОПКИ</button>
+        <button id="btn-pause" class="mini-btn">ПАУЗА [ESC]</button>
+    </div>
+
+    <!-- Баннер получения улучшения -->
+    <div id="upgrade-banner" class="hidden">
+        <div id="upgrade-title">ПОЛУЧЕНО УЛУЧШЕНИЕ!</div>
+        <div id="upgrade-desc">Описание способности</div>
+    </div>
+
+    <!-- Стартовый экран -->
+    <div id="start-screen" class="overlay-screen">
+        <h1>МЕТРОИД: КИБЕР-ЯДРО</h1>
+        <div class="subtitle">ГЛУБИННАЯ ИССЛЕДОВАТЕЛЬСКАЯ МИССИЯ • ПЛАНЕТА ЗЕБЕС-9</div>
+
+        <!-- Выбор уровня сложности -->
+        <div class="difficulty-panel">
+            <div style="color:#38bdf8; font-size:11px; margin-bottom:6px;">ВЫБЕРИТЕ УРОВЕНЬ СЛОЖНОСТИ:</div>
+            <div class="difficulty-buttons">
+                <button class="diff-btn active-easy" data-diff="easy">★ ЛЁГКИЙ</button>
+                <button class="diff-btn" data-diff="normal">ОБЫЧНЫЙ</button>
+                <button class="diff-btn" data-diff="hard">СЛОЖНЫЙ</button>
+            </div>
+            <div id="diff-desc">
+                150 Энергии • 10 Ракет • Урон врагов -50% • Прочность врагов -35% • Двойное лечение
+            </div>
+        </div>
+
+        <div class="mode-toggles-row">
+            <button id="btn-super-jump" class="super-jump-btn" style="margin-top:0;" type="button" aria-pressed="false">Супер-Прыжок: ВЫКЛ</button>
+            <button id="btn-phone-mode" class="super-jump-btn" style="margin-top:0;" type="button" aria-pressed="false">Телефонный режим: ВЫКЛ</button>
+        </div>
+        <div class="audio-toggles-row">
+            <button class="audio-btn btn-toggle-sfx" type="button">ЗВУК ИГРЫ: ВКЛ</button>
+            <button class="audio-btn btn-toggle-music" type="button">МУЗЫКА: ВКЛ</button>
+        </div>
+
+        <div class="dev-panel">
+            <div style="color:#fbbf24; font-size:10px; margin-bottom:8px;">ПАНЕЛЬ РАЗРАБОТЧИКА:</div>
+            <div class="mode-toggles-row" style="margin:0;">
+                <button id="btn-dev-god" class="dev-btn" type="button">Бессмертие: ВЫКЛ</button>
+                <button id="btn-dev-skip" class="dev-btn" type="button">Проход до босса без убийства стражей: ВЫКЛ</button>
+                <button id="btn-dev-unlock" class="dev-btn" type="button">Разблокировка всех способностей: ВЫКЛ</button>
+            </div>
+        </div>
+        
+        <div class="controls-box">
+            <div style="color:#38bdf8; font-weight:bold; margin-bottom:8px; text-align:center;">УПРАВЛЕНИЕ СКАФАНДРОМ:</div>
+            <div class="controls-grid">
+                <div><span class="key-badge">A / D</span> или <span class="key-badge">◄ / ►</span> — Движение</div>
+                <div><span class="key-badge">W / ▲</span> — Прицел вверх (в прыжке — диагональ)</div>
+                <div><span class="key-badge">ПРОБЕЛ</span> / <span class="key-badge">Z / K</span> — Прыжок / Двойной прыжок</div>
+                <div><span class="key-badge">X / J / ЛКМ</span> — Бластер / Плазма (синие двери)</div>
+                <div><span class="key-badge">SHIFT / E / ПКМ</span> — Ракета (красные двери)</div>
+                <div><span class="key-badge">C</span> или <span class="key-badge">S+S / ▼+▼</span> — Морфо-шар (узкие лазы)</div>
+            </div>
+        </div>
+
+        <button id="btn-start" class="btn-retro">НАЧАТЬ ВЫСАДКУ</button>
+    </div>
+
+    <!-- Экран паузы -->
+    <div id="pause-screen" class="overlay-screen hidden">
+        <h1>СИСТЕМА НА ПАУЗЕ</h1>
+        <div class="subtitle" id="pause-diff-label">СЛОЖНОСТЬ: ЛЁГКИЙ</div>
+
+        <div class="difficulty-panel" style="margin-bottom:12px;">
+            <div style="color:#94a3b8; font-size:10px; margin-bottom:6px;">СМЕНИТЬ СЛОЖНОСТЬ НА ЛЕТУ:</div>
+            <div class="difficulty-buttons">
+                <button class="diff-btn" data-diff="easy">★ ЛЁГКИЙ</button>
+                <button class="diff-btn" data-diff="normal">ОБЫЧНЫЙ</button>
+                <button class="diff-btn" data-diff="hard">СЛОЖНЫЙ</button>
+            </div>
+        </div>
+
+        <div class="audio-toggles-row">
+            <button class="audio-btn btn-toggle-sfx" type="button">ЗВУК ИГРЫ: ВКЛ</button>
+            <button class="audio-btn btn-toggle-music" type="button">МУЗЫКА: ВКЛ</button>
+        </div>
+
+        <div id="pause-upgrades" class="controls-box" style="text-align:center; margin-bottom:14px;"></div>
+        <div>
+            <button id="btn-resume" class="btn-retro">ПРОДОЛЖИТЬ</button>
+            <button id="btn-restart-pause" class="btn-retro btn-secondary">ЗАНОВО</button>
+            <button id="btn-menu-pause" class="btn-retro btn-secondary">В ГЛАВНОЕ МЕНЮ</button>
+        </div>
+    </div>
+
+    <!-- Экран Game Over -->
+    <div id="gameover-screen" class="overlay-screen hidden">
+        <h1 style="color:#ef4444; text-shadow: 0 0 20px #dc2626;">СКАФАНДР РАЗРУШЕН</h1>
+        <div class="subtitle">ЖИЗНЕННЫЕ ПОКАЗАТЕЛИ НА НУЛЕ</div>
+        <button id="btn-retry" class="btn-retro">ВОССТАНОВИТЬСЯ [R]</button>
+    </div>
+
+    <!-- Экран Победы -->
+    <div id="victory-screen" class="overlay-screen hidden">
+        <h1 style="color:#4ade80; text-shadow: 0 0 20px #16a34a;">МИССИЯ ВЫПОЛНЕНА!</h1>
+        <div class="subtitle">МАТЕРИНСКИЙ КИБЕР-МОЗГ УНИЧТОЖЕН</div>
+        <div id="victory-stats" class="controls-box" style="text-align:center;"></div>
+        <button id="btn-play-again" class="btn-retro">НОВАЯ ИГРА</button>
+    </div>
+
+    <!-- Сенсорные кнопки для смартфонов и планшетов -->
+    <div id="touch-controls">
+        <!-- Левый нижний угол: 4 крупные кнопки [▲] [◄] [►] [▼] -->
+        <div id="dpad-strip">
+            <button class="dpad-btn outer-btn" data-dir="up" aria-label="Вверх">
+                <span>▲</span>
+                <span class="dpad-sub">ВВЕРХ</span>
+            </button>
+            <button class="dpad-btn" data-dir="left" aria-label="Влево">
+                <span>◄</span>
+                <span class="dpad-sub">ВЛЕВО</span>
+            </button>
+            <button class="dpad-btn" data-dir="right" aria-label="Вправо">
+                <span>►</span>
+                <span class="dpad-sub">ВПРАВО</span>
+            </button>
+            <button class="dpad-btn outer-btn" data-dir="down" aria-label="Вниз">
+                <span>▼</span>
+                <span class="dpad-sub">ВНИЗ</span>
+            </button>
+        </div>
+
+        <!-- Правый нижний угол: кнопки действий -->
+        <div id="action-cluster">
+            <button class="act-btn" data-act="morph" style="border-color:#a855f7; color:#d8b4fe;">ШАР</button>
+            <button class="act-btn" data-act="missile" style="border-color:#f97316; color:#fdba74;">РАКЕТА</button>
+            <button class="act-btn" data-act="shoot" style="border-color:#38bdf8; color:#7dd3fc;">ОГОНЬ</button>
+            <button class="act-btn" data-act="jump" style="border-color:#4ade80; color:#86efac;">ПРЫЖОК</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * МЕТРОИД: КИБЕР-ЯДРО
+ * 2D-метроидвания на HTML5 Canvas с процедурной графикой, Web Audio API,
+ * выбором сложности и улучшенным сенсорным управлением.
+ */
+
+// ============================================================================
+// 1. НАСТРОЙКИ УРОВНЕЙ СЛОЖНОСТИ
+// ============================================================================
+const DIFFICULTIES = {
+    easy: {
+        id: 'easy',
+        name: 'ЛЁГКИЙ',
+        desc: '150 Энергии • 10 Ракет • Урон врагов -50% • Прочность врагов -35% • Двойное лечение',
+        startHp: 150,
+        startMissiles: 10,
+        enemyHpMult: 0.65,
+        enemyDamageMult: 0.5,
+        enemyProjSpeedMult: 0.8,
+        invulnDuration: 1.6,
+        dropChance: 0.80,
+        energyPickupValue: 20,
+        missilePickupValue: 4
+    },
+    normal: {
+        id: 'normal',
+        name: 'ОБЫЧНЫЙ',
+        desc: '99 Энергии • 5 Ракет • Классический баланс и стандартный урон противников',
+        startHp: 99,
+        startMissiles: 5,
+        enemyHpMult: 1.0,
+        enemyDamageMult: 1.0,
+        enemyProjSpeedMult: 1.0,
+        invulnDuration: 1.1,
+        dropChance: 0.55,
+        energyPickupValue: 15,
+        missilePickupValue: 2
+    },
+    hard: {
+        id: 'hard',
+        name: 'СЛОЖНЫЙ',
+        desc: '99 Энергии • 5 Ракет • Враги и босс +35% прочности и +35% урона',
+        startHp: 99,
+        startMissiles: 5,
+        enemyHpMult: 1.35,
+        enemyDamageMult: 1.35,
+        enemyProjSpeedMult: 1.15,
+        invulnDuration: 0.9,
+        dropChance: 0.45,
+        energyPickupValue: 10,
+        missilePickupValue: 2
+    }
+};
+
+let currentDifficulty = 'easy'; // По умолчанию выбран дружелюбный Лёгкий режим
+let superJumpEnabled = false;
+let phoneModeEnabled = false;
+let devGodMode = false;
+let devSkipGuardians = false;
+let devUnlockAll = false;
+
+// ============================================================================
+// 2. ЗВУКОВОЙ ДВИЖОК (WEB AUDIO API) — ПРОЦЕДУРНЫЙ РЕТРО-СИНТЕЗАТОР
+// ============================================================================
+class SoundEngine {
+    constructor() {
+        this.ctx = null;
+        this.muted = false;
+        this.sfxMuted = false;
+        this.musicMuted = false;
+        this.ambientTimer = null;
+        this.ambientStep = 0;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            this.ctx = new AudioCtx();
+        }
+        if (this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+        this.startAmbient();
+    }
+
+    toggleMute() {
+        this.muted = !this.muted;
+        return this.muted;
+    }
+
+    toggleSfx() {
+        this.sfxMuted = !this.sfxMuted;
+        return this.sfxMuted;
+    }
+
+    toggleMusic() {
+        this.musicMuted = !this.musicMuted;
+        return this.musicMuted;
+    }
+
+    playTone(freqStart, freqEnd, duration, type = 'square', volume = 0.11, delay = 0, isMusic = false) {
+        if (this.muted || !this.ctx) return;
+        if (isMusic && this.musicMuted) return;
+        if (!isMusic && this.sfxMuted) return;
+        const now = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freqStart, now);
+        if (freqEnd !== freqStart) {
+            osc.frequency.exponentialRampToValueAtTime(Math.max(20, freqEnd), now + duration);
+        }
+        gain.gain.setValueAtTime(volume, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration);
+    }
+
+    playNoise(duration, volume = 0.14) {
+        if (this.muted || this.sfxMuted || !this.ctx) return;
+        const bufferSize = this.ctx.sampleRate * duration;
+        const buffer = this.ctx.createBuffer(1, bufferSize, this.ctx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+            data[i] = Math.random() * 2 - 1;
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(900, this.ctx.currentTime);
+        filter.frequency.exponentialRampToValueAtTime(120, this.ctx.currentTime + duration);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(volume, this.ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, this.ctx.currentTime + duration);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start();
+    }
+
+    shootBlaster(isPlasma = false) {
+        if (isPlasma) {
+            this.playTone(1200, 260, 0.14, 'sawtooth', 0.12);
+            this.playTone(800, 180, 0.14, 'square', 0.08);
+        } else {
+            this.playTone(920, 210, 0.11, 'square', 0.1);
+        }
+    }
+
+    shootMissile() {
+        this.playNoise(0.22, 0.14);
+        this.playTone(340, 110, 0.2, 'sawtooth', 0.11);
+    }
+
+    jump(isDouble = false) {
+        if (isDouble) {
+            this.playTone(260, 680, 0.16, 'triangle', 0.12);
+        } else {
+            this.playTone(170, 480, 0.15, 'square', 0.09);
+        }
+    }
+
+    morph(toBall) {
+        if (toBall) {
+            this.playTone(520, 190, 0.14, 'triangle', 0.13);
+        } else {
+            this.playTone(190, 540, 0.14, 'triangle', 0.13);
+        }
+    }
+
+    doorOpen() {
+        this.playTone(220, 440, 0.12, 'square', 0.1);
+        this.playTone(440, 660, 0.15, 'square', 0.1, 0.08);
+    }
+
+    doorLocked() {
+        this.playTone(130, 90, 0.12, 'sawtooth', 0.13);
+    }
+
+    explosion(big = false) {
+        this.playNoise(big ? 0.55 : 0.25, big ? 0.25 : 0.15);
+        this.playTone(140, 35, big ? 0.5 : 0.22, 'sawtooth', 0.14);
+    }
+
+    hitEnemy() {
+        this.playTone(300, 120, 0.07, 'square', 0.09);
+    }
+
+    playerHurt() {
+        this.playTone(240, 65, 0.28, 'sawtooth', 0.18);
+        this.playNoise(0.18, 0.15);
+    }
+
+    pickup() {
+        this.playTone(580, 880, 0.09, 'sine', 0.12);
+        this.playTone(880, 1180, 0.12, 'sine', 0.12, 0.06);
+    }
+
+    errorBuzz() {
+        this.playTone(170, 115, 0.12, 'sawtooth', 0.13);
+        this.playTone(130, 85, 0.16, 'sawtooth', 0.13, 0.11);
+    }
+
+    approveChime() {
+        this.playTone(523.25, 659.25, 0.1, 'triangle', 0.12);
+        this.playTone(659.25, 987.77, 0.16, 'triangle', 0.12, 0.09);
+    }
+
+    recharge() {
+        const notes = [330, 440, 554, 659, 880];
+        notes.forEach((n, i) => {
+            this.playTone(n, n * 1.02, 0.15, 'triangle', 0.1, i * 0.07);
+        });
+    }
+
+    fanfare() {
+        const melody = [
+            { f: 392.00, d: 0.14, t: 0.00 },
+            { f: 523.25, d: 0.14, t: 0.15 },
+            { f: 659.25, d: 0.14, t: 0.30 },
+            { f: 783.99, d: 0.28, t: 0.45 },
+            { f: 659.25, d: 0.14, t: 0.75 },
+            { f: 1046.50, d: 0.55, t: 0.90 }
+        ];
+        melody.forEach(m => {
+            this.playTone(m.f, m.f, m.d, 'square', 0.12, m.t);
+            this.playTone(m.f * 0.5, m.f * 0.5, m.d, 'triangle', 0.12, m.t);
+        });
+    }
+
+    startAmbient() {
+        if (this.ambientTimer) clearInterval(this.ambientTimer);
+        const bassLine = [65.41, 65.41, 77.78, 65.41, 98.00, 87.31, 77.78, 58.27];
+        this.ambientTimer = setInterval(() => {
+            if (this.muted || this.musicMuted || !this.ctx || gameState !== 'PLAYING') return;
+            const freq = bassLine[this.ambientStep % bassLine.length];
+            this.playTone(freq, freq * 0.98, 0.42, 'triangle', 0.05, 0, true);
+            if (this.ambientStep % 4 === 2) {
+                this.playTone(freq * 3, freq * 2.95, 0.25, 'sine', 0.02, 0, true);
+            }
+            this.ambientStep++;
+        }, 480);
+    }
+}
+
+const sound = new SoundEngine();
+
+// ============================================================================
+// 3. КОНСТАНТЫ МИРА И ДИЗАЙН 12 СВЯЗАННЫХ КОМНАТ
+// ============================================================================
+const TILE_SIZE = 32;
+const ROOM_COLS = 30;
+const ROOM_ROWS = 18;
+const ROOM_W = ROOM_COLS * TILE_SIZE;
+const ROOM_H = ROOM_ROWS * TILE_SIZE;
+function getRoomCols() { return currentRoom ? currentRoom.layout[0].length : ROOM_COLS; }
+function getRoomRows() { return currentRoom ? currentRoom.layout.length : ROOM_ROWS; }
+function getRoomW() { return getRoomCols() * TILE_SIZE; }
+function getRoomH() { return getRoomRows() * TILE_SIZE; }
+
+const ZONES = {
+    SURFACE: {
+        name: 'ПОСАДОЧНАЯ ПЛОЩАДКА',
+        bgTop: '#030712',
+        bgBot: '#0f172a',
+        accent: '#38bdf8',
+        tileMain: '#334155',
+        tileHighlight: '#64748b',
+        stars: true
+    },
+    CAVES: {
+        name: 'СИНИЕ ПЕЩЕРЫ',
+        bgTop: '#041226',
+        bgBot: '#0a2540',
+        accent: '#00f0ff',
+        tileMain: '#1e3a8a',
+        tileHighlight: '#3b82f6',
+        stars: false
+    },
+    RUINS: {
+        name: 'ДРЕВНИЕ РУИНЫ ЧОЗО',
+        bgTop: '#1c1208',
+        bgBot: '#38220f',
+        accent: '#f59e0b',
+        tileMain: '#78350f',
+        tileHighlight: '#d97706',
+        stars: false
+    },
+    BIOLAB: {
+        name: 'БИО-ЛАБОРАТОРИЯ',
+        bgTop: '#041c15',
+        bgBot: '#063729',
+        accent: '#10b981',
+        tileMain: '#065f46',
+        tileHighlight: '#34d399',
+        stars: false
+    },
+    BOSS: {
+        name: 'ЛОГОВО КИБЕР-МОЗГА',
+        bgTop: '#1f0509',
+        bgBot: '#3b0711',
+        accent: '#ef4444',
+        tileMain: '#7f1d1d',
+        tileHighlight: '#dc2626',
+        stars: false
+    }
+};
+
+const WORLD_ROOMS = [
+    // 0: Посадочная площадка
+    {
+        id: 0, gx: 1, gy: 0, zone: 'SURFACE',
+        title: 'ПОСАДОЧНАЯ ПЛОЩАДКА',
+        ship: { x: 14 * TILE_SIZE, y: 12 * TILE_SIZE },
+        lever: { x: 8 * TILE_SIZE, y: 13 * TILE_SIZE },
+        doors: [
+            { dir: 'left', type: 'blue', row: 12, target: 1 },
+            { dir: 'right', type: 'blue', row: 12, target: 2 },
+            { dir: 'down', type: 'open', col: 14, target: 3 }
+        ],
+        items: [],
+        enemies: [
+            { type: 'zoomer', x: 7 * TILE_SIZE, y: 14 * TILE_SIZE },
+            { type: 'zoomer', x: 22 * TILE_SIZE, y: 14 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#.....####..........####.....#",
+            "D............................D",
+            "D............................D",
+            "D............................D",
+            "##########....##....##########",
+            "##########....##....##########",
+            "##########....##....##########",
+            "##########....##....##########"
+        ]
+    },
+    // 1: Зал Морфо-шара (Западный утес)
+    {
+        id: 1, gx: 0, gy: 0, zone: 'SURFACE',
+        title: 'ЗАЛ МОРФО-ШАРА',
+        doors: [
+            { dir: 'right', type: 'blue', row: 12, target: 0 }
+        ],
+        items: [
+            { id: 'morph', type: 'morph', x: 4 * TILE_SIZE, y: 13 * TILE_SIZE, name: 'МОРФО-ШАР', desc: 'Нажмите [ШАР], [C] или дважды [▼], чтобы свернуться в шар и проезжать в узкие лазы.' }
+        ],
+        enemies: [
+            { type: 'metroid', x: 12 * TILE_SIZE, y: 6 * TILE_SIZE },
+            { type: 'zoomer', x: 18 * TILE_SIZE, y: 14 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#.........######.............#",
+            "#............................#",
+            "#....####....................#",
+            "#............................#",
+            "#............####............#",
+            "#............................D",
+            "#............................D",
+            "#............................D",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 2: Восточный аванпост
+    {
+        id: 2, gx: 2, gy: 0, zone: 'SURFACE',
+        title: 'ВОСТОЧНЫЙ АВАНПОСТ',
+        doors: [
+            { dir: 'left', type: 'blue', row: 12, target: 0 },
+            { dir: 'right', type: 'red', row: 12, target: 4 }
+        ],
+        items: [],
+        enemies: [
+            { type: 'turret', x: 15 * TILE_SIZE, y: 5 * TILE_SIZE },
+            { type: 'metroid', x: 20 * TILE_SIZE, y: 8 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#..............##............#",
+            "#............................#",
+            "#............................#",
+            "#........#####....#####......#",
+            "#............................#",
+            "#............................#",
+            "#.....####............####...#",
+            "D............................D",
+            "D............................D",
+            "D............................D",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 3: Синие пещеры
+    {
+        id: 3, gx: 1, gy: 1, zone: 'CAVES',
+        title: 'СИНИЕ ПЕЩЕРЫ',
+        lever: { x: 7 * TILE_SIZE, y: 13 * TILE_SIZE },
+        doors: [
+            { dir: 'up', type: 'open', col: 14, target: 0 },
+            { dir: 'left', type: 'blue', row: 12, target: 12 },
+            { dir: 'right', type: 'blue', row: 13, target: 5 },
+            { dir: 'down', type: 'open', col: 14, target: 6 }
+        ],
+        items: [],
+        enemies: [
+            { type: 'zoomer', x: 8 * TILE_SIZE, y: 9 * TILE_SIZE },
+            { type: 'metroid', x: 18 * TILE_SIZE, y: 6 * TILE_SIZE }
+        ],
+        layout: [
+            "##########....##....##########",
+            "#............................#",
+            "#............................#",
+            "#.......######...............#",
+            "#............................#",
+            "#..............######........#",
+            "#............................#",
+            "#............................#",
+            "#.....#########..............#",
+            "#...............###..........#",
+            "#....................#########",
+            "D....................#########",
+            "D...............####.#########",
+            "D............................D",
+            "##########....##....##########",
+            "##########....##....##########",
+            "##########....##....##########",
+            "##########....##....##########"
+        ]
+    },
+    // 4: Святилище Энергии
+    {
+        id: 4, gx: 3, gy: 0, zone: 'RUINS',
+        title: 'СВЯТИЛИЩЕ ЭНЕРГИИ',
+        doors: [
+            { dir: 'left', type: 'red', row: 12, target: 2 }
+        ],
+        items: [
+            { id: 'etank1', type: 'etank', x: 22 * TILE_SIZE, y: 12 * TILE_SIZE, name: 'ЭНЕРГО-ТАНК', desc: 'Максимальный запас энергии скафандра увеличен на +100 единиц!' }
+        ],
+        enemies: [
+            { type: 'turret', x: 14 * TILE_SIZE, y: 4 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#............................#",
+            "#............................#",
+            "#.............##.............#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#.........##########.........#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "D............................#",
+            "D............................#",
+            "D.....R......................#",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 5: Оружейный арсенал (Кристаллический грот)
+    {
+        id: 5, gx: 2, gy: 1, zone: 'CAVES',
+        title: 'ОРУЖЕЙНЫЙ АРСЕНАЛ',
+        doors: [
+            { dir: 'left', type: 'blue', row: 13, target: 3 },
+            { dir: 'right', type: 'red', row: 12, target: 13 }
+        ],
+        items: [
+            { id: 'missiles', type: 'missiles', x: 23 * TILE_SIZE, y: 12 * TILE_SIZE, name: 'РАКЕТНАЯ УСТАНОВКА', desc: 'Получены ракеты (+15 шт)! Нажмите [РАКЕТА], [SHIFT] или [ПКМ]. Открывают красные двери.' }
+        ],
+        enemies: [
+            { type: 'zoomer', x: 10 * TILE_SIZE, y: 13 * TILE_SIZE },
+            { type: 'metroid', x: 17 * TILE_SIZE, y: 7 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#............................#",
+            "#............................#",
+            "#........CCCCCCCCCC..........#",
+            "#............................#",
+            "#............................#",
+            "#..............CCCCCCCC......#",
+            "#............................#",
+            "#............................#",
+            "#.....CCCCCCCC...............#",
+            "#............................#",
+            "D............................D",
+            "D............................D",
+            "D............................D",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 6: Станция зарядки и центральный узел
+    {
+        id: 6, gx: 1, gy: 2, zone: 'CAVES',
+        title: 'СТАНЦИЯ ЗАРЯДКИ',
+        lever: { x: 7 * TILE_SIZE, y: 13 * TILE_SIZE },
+        doors: [
+            { dir: 'up', type: 'open', col: 14, target: 3 },
+            { dir: 'left', type: 'blue', row: 12, target: 7 },
+            { dir: 'right', type: 'red', row: 12, target: 8 },
+            { dir: 'down', type: 'open', col: 14, target: 9 }
+        ],
+        items: [],
+        enemies: [
+            { type: 'metroid', x: 9 * TILE_SIZE, y: 6 * TILE_SIZE },
+            { type: 'turret', x: 21 * TILE_SIZE, y: 4 * TILE_SIZE }
+        ],
+        layout: [
+            "##########....##....##########",
+            "#............................#",
+            "#............................#",
+            "#....................##......#",
+            "#............................#",
+            "#.....#######................#",
+            "#............................#",
+            "#..............######........#",
+            "#............................#",
+            "#............................#",
+            "#.....####..........####.....#",
+            "D............................D",
+            "D............................D",
+            "D.........R..................D",
+            "##########....##....##########",
+            "##########....##....##########",
+            "##########....##....##########",
+            "##########....##....##########"
+        ]
+    },
+    // 7: Святилище прыжка (Древние руины Чозо)
+    {
+        id: 7, gx: 0, gy: 2, zone: 'RUINS',
+        title: 'СВЯТИЛИЩЕ ПРЫЖКА',
+        doors: [
+            { dir: 'right', type: 'blue', row: 12, target: 6 }
+        ],
+        items: [
+            { id: 'spacejump', type: 'spacejump', x: 5 * TILE_SIZE, y: 5 * TILE_SIZE, name: 'УСКОРИТЕЛЬ ПРЫЖКА', desc: 'Увеличена высота прыжка и разблокирован ДВОЙНОЙ ПРЫЖОК в воздухе!' }
+        ],
+        enemies: [
+            { type: 'zoomer', x: 14 * TILE_SIZE, y: 13 * TILE_SIZE },
+            { type: 'zoomer', x: 12 * TILE_SIZE, y: 9 * TILE_SIZE },
+            { type: 'turret', x: 8 * TILE_SIZE, y: 2 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#.......##...................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#...######...................#",
+            "#............................#",
+            "#............######..........#",
+            "#............................#",
+            "#.....#####..........#####...#",
+            "#............................D",
+            "#............................D",
+            "#............................D",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 8: Био-лаборатория: Альфа
+    {
+        id: 8, gx: 2, gy: 2, zone: 'BIOLAB',
+        title: 'БИО-ЛАБОРАТОРИЯ: АЛЬФА',
+        doors: [
+            { dir: 'left', type: 'red', row: 12, target: 6 },
+            { dir: 'right', type: 'blue', row: 12, target: 10 }
+        ],
+        items: [
+            { id: 'plasma', type: 'plasma', x: 24 * TILE_SIZE, y: 4 * TILE_SIZE, name: 'ПЛАЗМЕННЫЙ ЛУЧ', desc: 'Бластер модифицирован! Выстрелы пробивают врагов насквозь и наносят тройной урон.' }
+        ],
+        enemies: [
+            { type: 'metroid', x: 12 * TILE_SIZE, y: 7 * TILE_SIZE },
+            { type: 'metroid', x: 19 * TILE_SIZE, y: 10 * TILE_SIZE },
+            { type: 'turret', x: 15 * TILE_SIZE, y: 1 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#..............##............#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#.....................########",
+            "#............................#",
+            "#............................#",
+            "#............######..........#",
+            "#............................#",
+            "#............................#",
+            "D............................D",
+            "D............................D",
+            "D............................D",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 9: Коридор стражей
+    {
+        id: 9, gx: 1, gy: 3, zone: 'BIOLAB',
+        title: 'КОРИДОР СТРАЖЕЙ',
+        doors: [
+            { dir: 'up', type: 'open', col: 14, target: 6 },
+            { dir: 'left', type: 'blue', row: 12, target: 14 },
+            { dir: 'right', type: 'red', row: 6, target: 11 }
+        ],
+        items: [],
+        enemies: [
+            { type: 'zoomer', x: 8 * TILE_SIZE, y: 13 * TILE_SIZE + 10 },
+            { type: 'zoomer', x: 24 * TILE_SIZE, y: 13 * TILE_SIZE + 10 },
+            { type: 'metroid', x: 11 * TILE_SIZE, y: 6 * TILE_SIZE },
+            { type: 'metroid', x: 24 * TILE_SIZE, y: 8 * TILE_SIZE },
+            { type: 'turret', x: 16 * TILE_SIZE, y: 1 * TILE_SIZE },
+            { type: 'turret', x: 25 * TILE_SIZE, y: 1 * TILE_SIZE }
+        ],
+        layout: [
+            "##########....##....##########",
+            "#.....................##.....#",
+            "#............................#",
+            "#..............#####.........#",
+            "#............................#",
+            "#......######.......#..######D",
+            "#...................#........D",
+            "#...................#........D",
+            "#............######.#........#",
+            "#...................#........#",
+            "#...................#........#",
+            "D....######.........#........#",
+            "D...................#........#",
+            "D...................#........#",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 10: Био-лаборатория: Омега
+    {
+        id: 10, gx: 3, gy: 2, zone: 'BIOLAB',
+        title: 'БИО-ЛАБОРАТОРИЯ: ОМЕГА',
+        lever: { x: 11 * TILE_SIZE, y: 13 * TILE_SIZE },
+        doors: [
+            { dir: 'left', type: 'blue', row: 12, target: 8 },
+            { dir: 'down', type: 'open', col: 14, target: 15 }
+        ],
+        items: [
+            { id: 'etank2', type: 'etank', x: 24 * TILE_SIZE, y: 12 * TILE_SIZE, name: 'ЭНЕРГО-ТАНК II', desc: 'Максимальный запас энергии увеличен еще на +100 единиц!' },
+            { id: 'missile_pack', type: 'missile_pack', x: 15 * TILE_SIZE, y: 6 * TILE_SIZE, name: 'БОЕКОМПЛЕКТ РАКЕТ', desc: 'Максимальный запас ракет увеличен на +10 единиц!' }
+        ],
+        enemies: [
+            { type: 'metroid', x: 11 * TILE_SIZE, y: 6 * TILE_SIZE },
+            { type: 'metroid', x: 18 * TILE_SIZE, y: 8 * TILE_SIZE },
+            { type: 'zoomer', x: 12 * TILE_SIZE, y: 13 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#............................#",
+            "#...........########.........#",
+            "#............................#",
+            "#............................#",
+            "#....#####............#####..#",
+            "D............................#",
+            "D............................#",
+            "D......R.....................#",
+            "##############....############",
+            "##############....############",
+            "##############....############",
+            "##############....############"
+        ]
+    },
+    // 11: Логово Материнского Кибер-Мозга (увеличенная в 1.5 раза арена: 45x27)
+    {
+        id: 11, gx: 2, gy: 3, zone: 'BOSS',
+        title: 'ЛОГОВО КИБЕР-МОЗГА',
+        doors: [
+            { dir: 'left', type: 'red', row: 6, target: 9 }
+        ],
+        items: [],
+        enemies: [],
+        hasBoss: true,
+        layout: [
+            "#############################################",
+            "#...........................................#",
+            "#...........................................#",
+            "#...........................................#",
+            "#...........................................#",
+            "D...........................................#",
+            "D...........................................#",
+            "D...........................................#",
+            "######......................................#",
+            "#...........................................#",
+            "#...........................................#",
+            "#..........#####................#####.......#",
+            "#...........................................#",
+            "#...........................................#",
+            "#...................######..................#",
+            "#...........................................#",
+            "#...........................................#",
+            "#......#####......................#####.....#",
+            "#...........................................#",
+            "#...........................................#",
+            "#...............######......................#",
+            "#...........................................#",
+            "#...........................................#",
+            "#.....#####.......................#####.....#",
+            "#...........................................#",
+            "#############################################",
+            "#############################################"
+        ]
+    },
+    // 12: Кристальный разлом (Запад от Синих пещер)
+    {
+        id: 12, gx: 0, gy: 1, zone: 'CAVES',
+        title: 'КРИСТАЛЬНЫЙ РАЗЛОМ',
+        doors: [
+            { dir: 'right', type: 'blue', row: 12, target: 3 }
+        ],
+        items: [],
+        enemies: [
+            { type: 'zoomer', x: 7 * TILE_SIZE, y: 13 * TILE_SIZE },
+            { type: 'metroid', x: 13 * TILE_SIZE, y: 5 * TILE_SIZE },
+            { type: 'turret', x: 20 * TILE_SIZE, y: 1 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#...................##.......#",
+            "#............................#",
+            "#....CCCCCC..................#",
+            "#............................#",
+            "#..............CCCCCC........#",
+            "#............................#",
+            "#.......CCCCC................#",
+            "#............................#",
+            "#..................CCCCCC....#",
+            "#............................#",
+            "#............................D",
+            "#............................D",
+            "#.....R......................D",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 13: Затопленный шлюз (Восток от Оружейного арсенала)
+    {
+        id: 13, gx: 3, gy: 1, zone: 'RUINS',
+        title: 'ЗАТОПЛЕННЫЙ ШЛЮЗ',
+        doors: [
+            { dir: 'left', type: 'red', row: 12, target: 5 }
+        ],
+        items: [],
+        enemies: [
+            { type: 'zoomer', x: 15 * TILE_SIZE, y: 13 * TILE_SIZE },
+            { type: 'metroid', x: 18 * TILE_SIZE, y: 6 * TILE_SIZE },
+            { type: 'turret', x: 10 * TILE_SIZE, y: 1 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#.........##.................#",
+            "#............................#",
+            "#...............######.......#",
+            "#............................#",
+            "#......#####.................#",
+            "#............................#",
+            "#..................######....#",
+            "#............................#",
+            "#.........######.............#",
+            "#............................#",
+            "D............................#",
+            "D............................#",
+            "D......................R.....#",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 14: Забытый реактор (Запад от Коридора стражей)
+    {
+        id: 14, gx: 0, gy: 3, zone: 'BIOLAB',
+        title: 'ЗАБЫТЫЙ РЕАКТОР',
+        doors: [
+            { dir: 'right', type: 'blue', row: 12, target: 9 }
+        ],
+        items: [],
+        enemies: [
+            { type: 'zoomer', x: 9 * TILE_SIZE, y: 13 * TILE_SIZE },
+            { type: 'metroid', x: 14 * TILE_SIZE, y: 7 * TILE_SIZE },
+            { type: 'turret', x: 22 * TILE_SIZE, y: 1 * TILE_SIZE }
+        ],
+        layout: [
+            "##############################",
+            "#.....................##.....#",
+            "#............................#",
+            "#....########................#",
+            "#............................#",
+            "#...............########.....#",
+            "#............................#",
+            "#.......#####................#",
+            "#............................#",
+            "#..................#####.....#",
+            "#............................#",
+            "#............................D",
+            "#............................D",
+            "#....R.......................D",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    },
+    // 15: Внешний периметр ядра (Под Био-лабораторией: Омега)
+    {
+        id: 15, gx: 3, gy: 3, zone: 'BOSS',
+        title: 'ВНЕШНИЙ ПЕРИМЕТР ЯДРА',
+        doors: [
+            { dir: 'up', type: 'open', col: 14, target: 10 }
+        ],
+        items: [],
+        enemies: [
+            { type: 'zoomer', x: 7 * TILE_SIZE, y: 13 * TILE_SIZE },
+            { type: 'metroid', x: 11 * TILE_SIZE, y: 6 * TILE_SIZE },
+            { type: 'metroid', x: 20 * TILE_SIZE, y: 7 * TILE_SIZE },
+            { type: 'turret', x: 24 * TILE_SIZE, y: 1 * TILE_SIZE }
+        ],
+        layout: [
+            "##############....############",
+            "#.......................##...#",
+            "#............................#",
+            "#...........######...........#",
+            "#............................#",
+            "#.....#####........#####.....#",
+            "#............................#",
+            "#...........######...........#",
+            "#............................#",
+            "#.....#####........#####.....#",
+            "#............................#",
+            "#...........######...........#",
+            "#............................#",
+            "#....R.......................#",
+            "##############################",
+            "##############################",
+            "##############################",
+            "##############################"
+        ]
+    }
+];
+
+// ============================================================================
+// 4. ГЛОБАЛЬНОЕ СОСТОЯНИЕ И УПРАВЛЕНИЕ
+// ============================================================================
+const canvas = document.getElementById('gameCanvas');
+const ctx = canvas.getContext('2d');
+
+let gameState = 'START';
+let lastTime = 0;
+let globalTime = 0;
+let screenShake = 0;
+let gameStartTime = 0;
+
+// Состояние клавиш клавиатуры + сенсорных кнопок
+const keys = {};
+const touchState = { up: false, left: false, right: false, down: false };
+let lastDownPressTime = 0;
+
+let roomDoors = [];
+let player = {};
+let currentRoom = null;
+let bullets = [];
+let enemyBullets = [];
+let enemies = [];
+let pickups = [];
+let particles = [];
+let floatingTexts = [];
+let boss = null;
+
+let visitedRooms = new Set();
+let collectedItems = new Set();
+let killedEnemies = new Set();
+let activatedLevers = new Set();
+let killsCount = 0;
+let gameStats = {
+    zoomersKilled: 0,
+    metroidsKilled: 0,
+    turretsKilled: 0,
+    doorsOpened: 0,
+    pickupsTaken: 0,
+    shotsFired: 0,
+    jumpsMade: 0
+};
+
+function resetGame() {
+    const diff = DIFFICULTIES[currentDifficulty];
+    visitedRooms = new Set([0]);
+    collectedItems = new Set();
+    killedEnemies = new Set();
+    activatedLevers = new Set();
+    killsCount = 0;
+    gameStats = {
+        zoomersKilled: 0,
+        metroidsKilled: 0,
+        turretsKilled: 0,
+        doorsOpened: 0,
+        pickupsTaken: 0,
+        shotsFired: 0,
+        jumpsMade: 0
+    };
+    bullets = [];
+    enemyBullets = [];
+    particles = [];
+    floatingTexts = [];
+    screenShake = 0;
+    gameStartTime = performance.now();
+
+    player = {
+        x: 13.5 * TILE_SIZE,
+        y: 12 * TILE_SIZE,
+        vx: 0,
+        vy: 0,
+        facing: 1,
+        aimUp: false,
+        aimDown: false,
+        onGround: false,
+        isMorph: false,
+        jumpsUsed: 0,
+        hp: diff.startHp,
+        maxHp: diff.startHp,
+        missiles: devUnlockAll ? Math.max(diff.startMissiles, 25) : diff.startMissiles,
+        maxMissiles: devUnlockAll ? Math.max(diff.startMissiles, 25) : diff.startMissiles,
+        invulnTimer: 0,
+        shootCooldown: 0,
+        animFrame: 0,
+        hasMorph: devUnlockAll,
+        hasMissiles: devUnlockAll || diff.startMissiles > 0,
+        hasSpaceJump: devUnlockAll,
+        hasPlasma: devUnlockAll
+    };
+
+    loadRoom(0, player.x, player.y);
+}
+
+// ============================================================================
+// 5. ЗАГРУЗКА КОМНАТ И ПЕРЕХОДЫ ЧЕРЕЗ ШЛЮЗЫ
+// ============================================================================
+function loadRoom(roomId, spawnX, spawnY) {
+    const diff = DIFFICULTIES[currentDifficulty];
+    currentRoom = WORLD_ROOMS.find(r => r.id === roomId);
+    visitedRooms.add(roomId);
+    bullets = [];
+    enemyBullets = [];
+    pickups = [];
+    particles = [];
+    boss = null;
+
+    player.x = spawnX;
+    player.y = spawnY;
+    player.vx = 0;
+    player.vy = 0;
+
+    roomDoors = currentRoom.doors.map(d => ({
+        ...d,
+        openTimer: d.type === 'open' ? 999999 : 0,
+        flashTimer: 0
+    }));
+
+    enemies = [];
+    currentRoom.enemies.forEach((e, idx) => {
+        const uid = `${roomId}_${idx}`;
+        if (killedEnemies.has(uid)) return;
+        if (e.type === 'zoomer') {
+            const hp = Math.max(10, Math.round(30 * diff.enemyHpMult));
+            enemies.push({
+                uid,
+                type: 'zoomer',
+                x: e.x, y: e.y,
+                w: 28, h: 22,
+                vx: 1.4, vy: 0,
+                hp: hp, maxHp: hp,
+                damage: Math.max(1, Math.round(15 * diff.enemyDamageMult)),
+                anim: Math.random() * 10
+            });
+        } else if (e.type === 'metroid') {
+            const hp = Math.max(15, Math.round(45 * diff.enemyHpMult));
+            enemies.push({
+                uid,
+                type: 'metroid',
+                x: e.x, y: e.y,
+                baseY: e.y,
+                w: 32, h: 30,
+                vx: 0, vy: 0,
+                hp: hp, maxHp: hp,
+                damage: Math.max(1, Math.round(22 * diff.enemyDamageMult)),
+                state: 'hover',
+                timer: Math.random() * 3
+            });
+        } else if (e.type === 'turret') {
+            const hp = Math.max(15, Math.round(40 * diff.enemyHpMult));
+            enemies.push({
+                uid,
+                type: 'turret',
+                x: e.x, y: e.y,
+                w: 28, h: 28,
+                hp: hp, maxHp: hp,
+                damage: Math.max(1, Math.round(12 * diff.enemyDamageMult)),
+                shootTimer: 1.5 + Math.random()
+            });
+        }
+    });
+
+    if (currentRoom.hasBoss) {
+        const bossHp = Math.round(900 * diff.enemyHpMult);
+        boss = {
+            x: 33 * TILE_SIZE,
+            y: 6 * TILE_SIZE,
+            w: 84,
+            h: 84,
+            vx: -2.0,
+            vy: 1.5,
+            hp: bossHp,
+            maxHp: bossHp,
+            phase: 1,
+            attackTimer: 2.0,
+            attackAnimTimer: 0,
+            headAngle: 0,
+            headScale: 1.0,
+            shieldAngle: 0,
+            hurtTimer: 0,
+            pulse: 0
+        };
+    }
+}
+
+function isTileSolid(col, row) {
+    if (row < 0) {
+        if (col >= 0 && col < getRoomCols() && currentRoom.layout[0][col] === '.' && roomDoors.some(d => d.dir === 'up')) {
+            return false;
+        }
+        return true;
+    }
+    if (row >= getRoomRows()) {
+        if (
+            col >= 0 &&
+            col < getRoomCols() &&
+            currentRoom.layout[getRoomRows() - 1][col] === '.' &&
+            roomDoors.some(d => d.dir === 'down') &&
+            activatedLevers.has(currentRoom.id)
+        ) {
+            return false;
+        }
+        return true;
+    }
+    if (col < 0) {
+        if (row >= 0 && row < getRoomRows() && currentRoom.layout[row][0] === 'D') {
+            for (let d of roomDoors) {
+                if (d.dir === 'left' && Math.abs(row - d.row) <= 1 && d.openTimer > 0) return false;
+            }
+        }
+        return true;
+    }
+    if (col >= getRoomCols()) {
+        if (row >= 0 && row < getRoomRows() && currentRoom.layout[row][getRoomCols() - 1] === 'D') {
+            for (let d of roomDoors) {
+                if (d.dir === 'right' && Math.abs(row - d.row) <= 1 && d.openTimer > 0) return false;
+            }
+        }
+        return true;
+    }
+    const ch = currentRoom.layout[row][col];
+    if (ch === '#' || ch === 'M' || ch === 'C') return true;
+    if (ch === 'D') {
+        for (let d of roomDoors) {
+            if (d.dir === 'left' && col === 0 && Math.abs(row - d.row) <= 1) {
+                return d.openTimer <= 0;
+            }
+            if (d.dir === 'right' && col === getRoomCols() - 1 && Math.abs(row - d.row) <= 1) {
+                return d.openTimer <= 0;
+            }
+        }
+        return true;
+    }
+    return false;
+}
+
+// ============================================================================
+// 6. ФИЗИКА И УПРАВЛЕНИЕ ИГРОКОМ
+// ============================================================================
+function getPlayerHitbox() {
+    if (player.isMorph) {
+        return { w: 22, h: 22 };
+    }
+    return { w: 22, h: 46 };
+}
+
+function toggleMorphBall() {
+    if (!player.hasMorph) return;
+    if (!player.isMorph) {
+        player.y += 24;
+        player.isMorph = true;
+        sound.morph(true);
+        spawnParticles(player.x + 11, player.y + 11, '#38bdf8', 10);
+    } else {
+        const testY = player.y - 24;
+        if (!checkRectCollision(player.x, testY, 22, 46)) {
+            player.y = testY;
+            player.isMorph = false;
+            sound.morph(false);
+            spawnParticles(player.x + 11, player.y + 23, '#f97316', 10);
+        }
+    }
+}
+
+function checkRectCollision(x, y, w, h) {
+    const leftCol = Math.floor((x + 1) / TILE_SIZE);
+    const rightCol = Math.floor((x + w - 1) / TILE_SIZE);
+    const topRow = Math.floor((y + 1) / TILE_SIZE);
+    const bottomRow = Math.floor((y + h - 1) / TILE_SIZE);
+
+    for (let r = topRow; r <= bottomRow; r++) {
+        for (let c = leftCol; c <= rightCol; c++) {
+            if (isTileSolid(c, r)) return true;
+        }
+    }
+    return false;
+}
+
+function playerJump() {
+    if (player.isMorph) {
+        toggleMorphBall();
+        return;
+    }
+    const maxJumps = player.hasSpaceJump ? 2 : 1;
+    if (player.onGround || player.jumpsUsed < maxJumps) {
+        const jumpPower = player.hasSpaceJump ? -12.6 : (superJumpEnabled ? -11.8 : -10.8);
+        player.vy = jumpPower;
+        player.onGround = false;
+        sound.jump(player.jumpsUsed > 0);
+        if (player.jumpsUsed > 0) {
+            spawnParticles(player.x + 11, player.y + 46, '#38bdf8', 12);
+        }
+        player.jumpsUsed++;
+        gameStats.jumpsMade++;
+    }
+}
+
+function releaseJump() {
+    if (player.vy < -4.2) {
+        player.vy = -4.2;
+    }
+}
+
+function playerShoot(isMissile = false) {
+    if (player.isMorph) return;
+    if (player.shootCooldown > 0) return;
+
+    if (isMissile) {
+        if (!player.hasMissiles || player.missiles <= 0) {
+            sound.doorLocked();
+            return;
+        }
+        player.missiles--;
+        player.shootCooldown = 0.35;
+        sound.shootMissile();
+    } else {
+        player.shootCooldown = player.hasPlasma ? 0.16 : 0.2;
+        sound.shootBlaster(player.hasPlasma);
+    }
+
+    const hb = getPlayerHitbox();
+    let bx = player.facing === 1 ? player.x + hb.w + 2 : player.x - 10;
+    let by = player.y + 16;
+    let bvx = player.facing * (isMissile ? 11 : (player.hasPlasma ? 14 : 11.5));
+    let bvy = 0;
+
+    if (player.aimUp) {
+        if (Math.abs(player.vx) > 0.5 || !player.onGround) {
+            bvy = -Math.abs(bvx) * 0.75;
+            bvx *= 0.75;
+            by = player.y + 6;
+        } else {
+            bx = player.x + hb.w / 2 - 4;
+            by = player.y - 8;
+            bvx = 0;
+            bvy = isMissile ? -11 : -13;
+        }
+    } else if (player.aimDown) {
+        bx = player.x + hb.w / 2 - 4;
+        by = player.y + hb.h + 2;
+        bvx = 0;
+        bvy = isMissile ? 11 : 13;
+        if (isMissile) {
+            player.vy = -10.8;
+            player.onGround = false;
+            spawnParticles(player.x + hb.w / 2, player.y + hb.h, '#f97316', 14);
+        }
+    }
+
+    bullets.push({
+        x: bx,
+        y: by,
+        vx: bvx,
+        vy: bvy,
+        isMissile: isMissile,
+        isPlasma: !isMissile && player.hasPlasma,
+        damage: isMissile ? 55 : (player.hasPlasma ? 25 : 10),
+        life: 1.5
+    });
+
+    gameStats.shotsFired++;
+    spawnParticles(bx, by, isMissile ? '#f97316' : (player.hasPlasma ? '#4ade80' : '#38bdf8'), 5);
+}
+
+function updatePlayer(dt) {
+    if (player.invulnTimer > 0) player.invulnTimer -= dt;
+    if (player.shootCooldown > 0) player.shootCooldown -= dt;
+
+    // Объединяем клавиатуру и сенсорный D-pad
+    const moveLeft = keys['ArrowLeft'] || keys['KeyA'] || touchState.left;
+    const moveRight = keys['ArrowRight'] || keys['KeyD'] || touchState.right;
+    player.aimUp = !!(keys['ArrowUp'] || keys['KeyW'] || touchState.up);
+    player.aimDown = !!(keys['ArrowDown'] || keys['KeyS'] || touchState.down) && !player.aimUp;
+
+    const maxSpeed = player.isMorph ? 4.8 : 4.3;
+    if (moveLeft && !moveRight) {
+        player.vx = -maxSpeed;
+        player.facing = -1;
+    } else if (moveRight && !moveLeft) {
+        player.vx = maxSpeed;
+        player.facing = 1;
+    } else {
+        player.vx *= 0.75;
+        if (Math.abs(player.vx) < 0.1) player.vx = 0;
+    }
+
+    player.vy += 0.48;
+    if (player.vy > 13) player.vy = 13;
+
+    const hb = getPlayerHitbox();
+
+    player.x += player.vx;
+    if (checkRectCollision(player.x, player.y, hb.w, hb.h)) {
+        if (player.vx > 0) {
+            player.x = Math.floor((player.x + hb.w) / TILE_SIZE) * TILE_SIZE - hb.w - 0.01;
+        } else if (player.vx < 0) {
+            player.x = (Math.floor(player.x / TILE_SIZE) + 1) * TILE_SIZE + 0.01;
+        }
+        player.vx = 0;
+    }
+
+    player.y += player.vy;
+    player.onGround = false;
+    if (checkRectCollision(player.x, player.y, hb.w, hb.h)) {
+        if (player.vy > 0) {
+            player.y = Math.floor((player.y + hb.h) / TILE_SIZE) * TILE_SIZE - hb.h - 0.01;
+            player.onGround = true;
+            player.jumpsUsed = 0;
+        } else if (player.vy < 0) {
+            player.y = (Math.floor(player.y / TILE_SIZE) + 1) * TILE_SIZE + 0.01;
+        }
+        player.vy = 0;
+    }
+
+    if (Math.abs(player.vx) > 0.3) {
+        player.animFrame += dt * 12;
+    } else {
+        player.animFrame = 0;
+    }
+
+    // Проверка Станции подзарядки ('R') или корабля на Посадочной площадке
+    const centerCol = Math.floor((player.x + hb.w / 2) / TILE_SIZE);
+    const footRow = Math.floor((player.y + hb.h + 4) / TILE_SIZE);
+    let onRechargeStation = false;
+
+    if (footRow < getRoomRows() && centerCol >= 0 && centerCol < getRoomCols()) {
+        if (currentRoom.layout[footRow][centerCol] === 'R') {
+            onRechargeStation = true;
+        }
+    }
+    if (currentRoom.ship) {
+        if (
+            player.x + hb.w > currentRoom.ship.x &&
+            player.x < currentRoom.ship.x + 96 &&
+            player.y + hb.h >= currentRoom.ship.y + 40
+        ) {
+            onRechargeStation = true;
+        }
+    }
+
+    if (onRechargeStation) {
+        if (player.hp < player.maxHp || player.missiles < player.maxMissiles) {
+            player.hp = player.maxHp;
+            player.missiles = player.maxMissiles;
+            sound.recharge();
+            spawnParticles(player.x + hb.w / 2, player.y + hb.h / 2, '#4ade80', 25);
+            addFloatingText(getRoomW() / 2, 64, 'ЭНЕРГИЯ И РАКЕТЫ ВОССТАНОВЛЕНЫ!', '#4ade80', true);
+        }
+    }
+
+    checkRoomTransitions(hb);
+    checkRoomUpgrades(hb);
+}
+
+function checkRoomTransitions(hb) {
+    if (player.x < -8) {
+        const door = roomDoors.find(d => d.dir === 'left');
+        if (door) {
+            const targetW = WORLD_ROOMS.find(r => r.id === door.target).layout[0].length * TILE_SIZE;
+            loadRoom(door.target, targetW - hb.w - 28, player.y);
+            return;
+        } else {
+            player.x = 0;
+        }
+    }
+    if (player.x + hb.w > getRoomW() + 8) {
+        const door = roomDoors.find(d => d.dir === 'right');
+        if (door) {
+            loadRoom(door.target, 28, player.y);
+            return;
+        } else {
+            player.x = getRoomW() - hb.w;
+        }
+    }
+    if (player.y < -12) {
+        const door = roomDoors.find(d => d.dir === 'up');
+        if (door) {
+            const targetH = WORLD_ROOMS.find(r => r.id === door.target).layout.length * TILE_SIZE;
+            loadRoom(door.target, player.x, targetH - hb.h - 24);
+            player.vy = -11.8;
+            player.jumpsUsed = 1;
+            return;
+        } else {
+            player.y = 0;
+        }
+    }
+    if (player.y + hb.h > getRoomH() + 12) {
+        const door = roomDoors.find(d => d.dir === 'down');
+        if (door) {
+            loadRoom(door.target, player.x, 24);
+            return;
+        } else {
+            player.y = getRoomH() - hb.h;
+        }
+    }
+}
+
+function toggleRoomLever() {
+    if (!currentRoom.lever) return;
+    if (activatedLevers.has(currentRoom.id)) {
+        activatedLevers.delete(currentRoom.id);
+        sound.doorLocked();
+        spawnParticles(currentRoom.lever.x + 14, currentRoom.lever.y + 16, '#ef4444', 18);
+        addFloatingText(getRoomW() / 2, 64, 'РЫЧАГ ВЫКЛЮЧЕН! ПРОХОД ВНИЗ ЗАКРЫТ', '#ef4444', true);
+    } else {
+        activatedLevers.add(currentRoom.id);
+        sound.doorOpen();
+        spawnParticles(currentRoom.lever.x + 14, currentRoom.lever.y + 16, '#4ade80', 18);
+        addFloatingText(getRoomW() / 2, 64, 'РЫЧАГ ВКЛЮЧЁН! ПРОХОД ВНИЗ ОТКРЫТ', '#4ade80', true);
+    }
+}
+
+function checkRoomUpgrades(hb) {
+    for (let item of currentRoom.items) {
+        if (collectedItems.has(item.id)) continue;
+        if (
+            player.x < item.x + 28 &&
+            player.x + hb.w > item.x &&
+            player.y < item.y + 28 &&
+            player.y + hb.h > item.y
+        ) {
+            collectedItems.add(item.id);
+            applyUpgrade(item);
+        }
+    }
+}
+
+function applyUpgrade(item) {
+    sound.fanfare();
+    spawnParticles(item.x + 14, item.y + 14, '#fbbf24', 35);
+
+    if (item.type === 'morph') {
+        player.hasMorph = true;
+    } else if (item.type === 'missiles') {
+        player.hasMissiles = true;
+        player.maxMissiles += 15;
+        player.missiles = player.maxMissiles;
+    } else if (item.type === 'missile_pack') {
+        player.hasMissiles = true;
+        player.maxMissiles += 10;
+        player.missiles = player.maxMissiles;
+    } else if (item.type === 'spacejump') {
+        player.hasSpaceJump = true;
+    } else if (item.type === 'plasma') {
+        player.hasPlasma = true;
+    } else if (item.type === 'etank') {
+        player.maxHp += 100;
+        player.hp = player.maxHp;
+    }
+
+    document.getElementById('upgrade-title').innerText = item.name;
+    document.getElementById('upgrade-desc').innerText = item.desc;
+    document.getElementById('upgrade-banner').classList.remove('hidden');
+    gameState = 'UPGRADE_PAUSE';
+
+    setTimeout(() => {
+        document.getElementById('upgrade-banner').classList.add('hidden');
+        if (gameState === 'UPGRADE_PAUSE') {
+            gameState = 'PLAYING';
+        }
+    }, 3200);
+}
+
+function damagePlayer(amount, knockX = 0) {
+    if (devGodMode || player.invulnTimer > 0 || gameState !== 'PLAYING') return;
+    const diff = DIFFICULTIES[currentDifficulty];
+    player.hp -= amount;
+    player.invulnTimer = diff.invulnDuration;
+    player.vy = -5.5;
+    player.vx = knockX;
+    screenShake = 8;
+    sound.playerHurt();
+    spawnParticles(player.x + 11, player.y + 20, '#ef4444', 15);
+    addFloatingText(player.x, player.y - 10, `-${amount}`, '#ef4444');
+
+    if (player.hp <= 0) {
+        player.hp = 0;
+        gameState = 'GAMEOVER';
+        sound.explosion(true);
+        document.getElementById('gameover-screen').classList.remove('hidden');
+    }
+}
+
+// ============================================================================
+// 7. ОБНОВЛЕНИЕ СНАРЯДОВ, ДВЕРЕЙ, ВРАГОВ И БОССА
+// ============================================================================
+function updateWorld(dt) {
+    const diff = DIFFICULTIES[currentDifficulty];
+    const monsterSpeedMult = phoneModeEnabled ? 0.5 : 1.0;
+
+    for (let d of roomDoors) {
+        if (d.type !== 'open' && d.openTimer > 0) {
+            d.openTimer -= dt;
+        }
+        if (d.flashTimer > 0) d.flashTimer -= dt;
+    }
+
+    for (let i = bullets.length - 1; i >= 0; i--) {
+        const b = bullets[i];
+        b.x += b.vx;
+        b.y += b.vy;
+        b.life -= dt;
+
+        let removeBullet = b.life <= 0;
+
+        const col = Math.floor(b.x / TILE_SIZE);
+        const row = Math.floor(b.y / TILE_SIZE);
+        if (col >= 0 && col < getRoomCols() && row >= 0 && row < getRoomRows()) {
+            const tile = currentRoom.layout[row][col];
+            if (tile === 'D') {
+                for (let d of roomDoors) {
+                    const matchLeft = d.dir === 'left' && col === 0 && Math.abs(row - d.row) <= 1;
+                    const matchRight = d.dir === 'right' && col === getRoomCols() - 1 && Math.abs(row - d.row) <= 1;
+                    if (matchLeft || matchRight) {
+                        if (d.openTimer <= 0) {
+                            if (d.type === 'blue') {
+                                d.openTimer = 4.5;
+                                gameStats.doorsOpened++;
+                                sound.doorOpen();
+                                spawnParticles(b.x, b.y, '#38bdf8', 14);
+                            } else if (d.type === 'red') {
+                                if (!devSkipGuardians && currentRoom.id === 9 && d.target === 11 && enemies.length > 0) {
+                                    d.flashTimer = 0.25;
+                                    sound.doorLocked();
+                                    spawnParticles(b.x, b.y, '#ef4444', 8);
+                                    addFloatingText(getRoomW() / 2, 64, 'УНИЧТОЖЬТЕ СТРАЖЕЙ!', '#ef4444', true);
+                                } else if (b.isMissile) {
+                                    d.type = 'blue';
+                                    d.openTimer = 5.0;
+                                    gameStats.doorsOpened++;
+                                    screenShake = 6;
+                                    sound.explosion(false);
+                                    spawnParticles(b.x, b.y, '#ef4444', 22);
+                                    addFloatingText(getRoomW() / 2, 64, 'ШЛЮЗ РАЗБЛОКИРОВАН!', '#fbbf24', true);
+                                } else {
+                                    d.flashTimer = 0.25;
+                                    sound.doorLocked();
+                                    spawnParticles(b.x, b.y, '#f97316', 6);
+                                    addFloatingText(getRoomW() / 2, 64, 'НУЖНА РАКЕТА!', '#f97316', true);
+                                }
+                            }
+                        }
+                        removeBullet = true;
+                    }
+                }
+            } else if (isTileSolid(col, row)) {
+                if (b.isMissile) {
+                    sound.explosion(false);
+                    screenShake = 4;
+                    spawnParticles(b.x, b.y, '#f97316', 16);
+                } else {
+                    spawnParticles(b.x, b.y, b.isPlasma ? '#4ade80' : '#38bdf8', 5);
+                }
+                removeBullet = true;
+            }
+        }
+
+        if (!removeBullet && currentRoom.lever) {
+            const lv = currentRoom.lever;
+            if (b.x > lv.x && b.x < lv.x + 28 && b.y > lv.y && b.y < lv.y + 32) {
+                toggleRoomLever();
+                removeBullet = true;
+            }
+        }
+        if (!removeBullet) {
+            for (let j = enemies.length - 1; j >= 0; j--) {
+                const e = enemies[j];
+                if (b.x > e.x && b.x < e.x + e.w && b.y > e.y && b.y < e.y + e.h) {
+                    e.hp -= b.damage;
+                    sound.hitEnemy();
+                    spawnParticles(b.x, b.y, b.isMissile ? '#f97316' : '#38bdf8', 8);
+                    if (b.isMissile) {
+                        sound.explosion(false);
+                        screenShake = 5;
+                    }
+                    if (!b.isPlasma) {
+                        removeBullet = true;
+                    }
+                    if (e.hp <= 0) {
+                        killEnemy(e, j);
+                    }
+                    break;
+                }
+            }
+        }
+
+        if (!removeBullet && boss) {
+            const cx = boss.x + boss.w / 2;
+            const cy = boss.y + boss.h / 2;
+            const r = (boss.w / 2) * boss.headScale;
+            if (Math.hypot(b.x - cx, b.y - cy) <= r) {
+                const dmg = b.isMissile ? 65 : (b.isPlasma ? 24 : 8);
+                boss.hp -= dmg;
+                boss.hurtTimer = 0.15;
+                sound.hitEnemy();
+                spawnParticles(b.x, b.y, '#ef4444', 10);
+                if (b.isMissile) {
+                    sound.explosion(false);
+                    screenShake = 7;
+                }
+                if (boss.hp <= 0) {
+                    defeatBoss();
+                }
+                removeBullet = true;
+            }
+        }
+
+        if (removeBullet) bullets.splice(i, 1);
+    }
+
+    const hb = getPlayerHitbox();
+    for (let e of enemies) {
+        if (e.type === 'zoomer') {
+            e.anim += dt * 10 * monsterSpeedMult;
+            const nextX = e.x + e.vx * monsterSpeedMult;
+            const frontCol = Math.floor((e.vx > 0 ? nextX + e.w : nextX) / TILE_SIZE);
+            const bodyRow = Math.floor((e.y + e.h / 2) / TILE_SIZE);
+            const floorRow = Math.floor((e.y + e.h + 4) / TILE_SIZE);
+
+            if (isTileSolid(frontCol, bodyRow) || !isTileSolid(frontCol, floorRow)) {
+                e.vx = -e.vx;
+            } else {
+                e.x = nextX;
+            }
+        } else if (e.type === 'metroid') {
+            e.timer += dt;
+            const dx = (player.x + hb.w / 2) - (e.x + e.w / 2);
+            const dy = (player.y + hb.h / 2) - (e.y + e.h / 2);
+            const dist = Math.hypot(dx, dy);
+
+            if (dist < 320) {
+                e.vx += (dx / dist) * 0.18 * monsterSpeedMult;
+                e.vy += (dy / dist) * 0.18 * monsterSpeedMult;
+                const spd = Math.hypot(e.vx, e.vy);
+                const maxMetroidSpd = 3.1 * diff.enemyProjSpeedMult * monsterSpeedMult;
+                if (spd > maxMetroidSpd) {
+                    e.vx = (e.vx / spd) * maxMetroidSpd;
+                    e.vy = (e.vy / spd) * maxMetroidSpd;
+                }
+            } else {
+                e.vx *= 0.94;
+                e.vy = Math.sin(e.timer * 3) * 1.2 * monsterSpeedMult;
+            }
+            e.x += e.vx;
+            e.y += e.vy;
+        } else if (e.type === 'turret') {
+            e.shootTimer -= dt * monsterSpeedMult;
+            if (e.shootTimer <= 0) {
+                e.shootTimer = currentDifficulty === 'easy' ? 2.7 : 2.2;
+                const dx = (player.x + hb.w / 2) - (e.x + e.w / 2);
+                const dy = (player.y + hb.h / 2) - (e.y + e.h / 2);
+                const dist = Math.hypot(dx, dy);
+                if (dist < 480 && dist > 10) {
+                    const projSpd = 4.5 * diff.enemyProjSpeedMult * monsterSpeedMult;
+                    enemyBullets.push({
+                        x: e.x + e.w / 2,
+                        y: e.y + e.h / 2,
+                        vx: (dx / dist) * projSpd,
+                        vy: (dy / dist) * projSpd,
+                        damage: Math.max(1, Math.round(14 * diff.enemyDamageMult)),
+                        life: 3.0
+                    });
+                }
+            }
+        }
+
+        if (
+            player.x < e.x + e.w - 3 &&
+            player.x + hb.w > e.x + 3 &&
+            player.y < e.y + e.h - 3 &&
+            player.y + hb.h > e.y + 3
+        ) {
+            const knock = player.x < e.x ? -5 : 5;
+            damagePlayer(e.damage, knock);
+        }
+    }
+
+    if (boss) {
+        boss.pulse += dt * 4;
+        boss.shieldAngle += dt * 2.5;
+        if (boss.hurtTimer > 0) boss.hurtTimer -= dt;
+
+        boss.phase = boss.hp < boss.maxHp * 0.5 ? 2 : 1;
+
+        const bossSpeedMult = (boss.phase === 2 ? 1.45 : 1.0) * monsterSpeedMult;
+        boss.x += boss.vx * bossSpeedMult;
+        if (checkRectCollision(boss.x, boss.y, boss.w, boss.h) || boss.x <= TILE_SIZE || boss.x + boss.w >= getRoomW() - TILE_SIZE) {
+            boss.x -= boss.vx * bossSpeedMult;
+            boss.vx = -boss.vx;
+        }
+        boss.y += boss.vy * bossSpeedMult;
+        if (checkRectCollision(boss.x, boss.y, boss.w, boss.h) || boss.y <= TILE_SIZE || boss.y + boss.h >= getRoomH() - 2 * TILE_SIZE) {
+            boss.y -= boss.vy * bossSpeedMult;
+            boss.vy = -boss.vy;
+        }
+
+        const targetAngle = Math.atan2((player.y + 20) - (boss.y + boss.h / 2), (player.x + 11) - (boss.x + boss.w / 2));
+        if (boss.attackAnimTimer > 0) {
+            boss.attackAnimTimer -= dt;
+            const t = 1 - Math.max(0, boss.attackAnimTimer) / 0.65;
+            boss.headScale = 1.0 + Math.sin(t * Math.PI * 2) * 0.25;
+            boss.headAngle = Math.sin(t * Math.PI * 3) * 0.35;
+        } else {
+            boss.headScale += (1.0 - boss.headScale) * Math.min(1, dt * 8);
+            boss.headAngle = Math.sin(boss.pulse * 0.4) * 0.12 + Math.cos(targetAngle) * 0.08;
+        }
+
+        const rateMult = currentDifficulty === 'easy' ? 0.78 : 1.0;
+        boss.attackTimer -= dt * (boss.phase === 2 ? 1.55 : 1.0) * rateMult * monsterSpeedMult;
+
+        if (boss.attackTimer <= 0) {
+            boss.attackTimer = 1.9;
+            boss.attackAnimTimer = 0.65;
+            const count = boss.phase === 2 ? 5 : 3;
+            const originX = boss.x + boss.w / 2;
+            const originY = boss.y + boss.h / 2;
+            for (let k = 0; k < count; k++) {
+                const spread = (k - (count - 1) / 2) * 0.28;
+                const dx = (player.x + hb.w / 2) - originX;
+                const dy = (player.y + 15) - originY;
+                const baseAngle = Math.atan2(dy, dx) + spread;
+                const speed = (boss.phase === 2 ? 5.6 : 4.4) * diff.enemyProjSpeedMult * monsterSpeedMult;
+                enemyBullets.push({
+                    x: originX,
+                    y: originY,
+                    vx: Math.cos(baseAngle) * speed,
+                    vy: Math.sin(baseAngle) * speed,
+                    damage: Math.max(1, Math.round(18 * diff.enemyDamageMult)),
+                    life: 4.0,
+                    isBoss: true
+                });
+            }
+            if (boss.phase === 2 && enemies.length < 2 && Math.random() < 0.45) {
+                const mHp = Math.max(15, Math.round(35 * diff.enemyHpMult));
+                enemies.push({
+                    type: 'metroid',
+                    x: boss.x - 20, y: boss.y + 20,
+                    baseY: boss.y,
+                    w: 32, h: 30,
+                    vx: -2, vy: 0,
+                    hp: mHp, maxHp: mHp,
+                    damage: Math.max(1, Math.round(20 * diff.enemyDamageMult)),
+                    state: 'hover',
+                    timer: 0
+                });
+            }
+        }
+
+        if (
+            player.x < boss.x + boss.w &&
+            player.x + hb.w > boss.x &&
+            player.y < boss.y + boss.h &&
+            player.y + hb.h > boss.y
+        ) {
+            damagePlayer(Math.max(1, Math.round(25 * diff.enemyDamageMult)), -7);
+        }
+    }
+
+    for (let i = enemyBullets.length - 1; i >= 0; i--) {
+        const eb = enemyBullets[i];
+        eb.x += eb.vx;
+        eb.y += eb.vy;
+        eb.life -= dt;
+
+        const col = Math.floor(eb.x / TILE_SIZE);
+        const row = Math.floor(eb.y / TILE_SIZE);
+        if (isTileSolid(col, row) || eb.life <= 0) {
+            spawnParticles(eb.x, eb.y, '#f43f5e', 5);
+            enemyBullets.splice(i, 1);
+            continue;
+        }
+
+        if (
+            eb.x > player.x && eb.x < player.x + hb.w &&
+            eb.y > player.y && eb.y < player.y + hb.h
+        ) {
+            damagePlayer(eb.damage, eb.vx > 0 ? 4 : -4);
+            enemyBullets.splice(i, 1);
+        }
+    }
+
+    for (let i = pickups.length - 1; i >= 0; i--) {
+        const p = pickups[i];
+        p.life -= dt;
+        p.bob += dt * 5;
+        if (p.life <= 0) {
+            pickups.splice(i, 1);
+            continue;
+        }
+        if (
+            player.x < p.x + 18 && player.x + hb.w > p.x &&
+            player.y < p.y + 18 && player.y + hb.h > p.y
+        ) {
+            sound.pickup();
+            gameStats.pickupsTaken++;
+            if (p.type === 'energy') {
+                const heal = diff.energyPickupValue;
+                player.hp = Math.min(player.maxHp, player.hp + heal);
+                addFloatingText(p.x, p.y - 8, `+${heal} ЭНЕРГИЯ`, '#38bdf8');
+            } else if (p.type === 'missile') {
+                const ammo = diff.missilePickupValue;
+                player.missiles = Math.min(player.maxMissiles, player.missiles + ammo);
+                addFloatingText(p.x, p.y - 8, `+${ammo} РАКЕТЫ`, '#f97316');
+            }
+            pickups.splice(i, 1);
+        }
+    }
+
+    for (let i = particles.length - 1; i >= 0; i--) {
+        const pt = particles[i];
+        pt.x += pt.vx;
+        pt.y += pt.vy;
+        pt.life -= dt;
+        if (pt.life <= 0) particles.splice(i, 1);
+    }
+
+    for (let i = floatingTexts.length - 1; i >= 0; i--) {
+        const ft = floatingTexts[i];
+        ft.y -= 28 * dt;
+        ft.life -= dt;
+        if (ft.life <= 0) floatingTexts.splice(i, 1);
+    }
+
+    if (screenShake > 0) screenShake = Math.max(0, screenShake - dt * 25);
+}
+
+function killEnemy(e, index) {
+    const diff = DIFFICULTIES[currentDifficulty];
+    killsCount++;
+    if (e.uid) killedEnemies.add(e.uid);
+    if (e.type === 'zoomer') gameStats.zoomersKilled++;
+    else if (e.type === 'metroid') gameStats.metroidsKilled++;
+    else if (e.type === 'turret') gameStats.turretsKilled++;
+    sound.explosion(false);
+    screenShake = 4;
+    spawnParticles(e.x + e.w / 2, e.y + e.h / 2, '#fb923c', 18);
+
+    const roll = Math.random();
+    if (roll < diff.dropChance) {
+        const giveMissile = player.hasMissiles && (player.hp >= player.maxHp * 0.85 || Math.random() < 0.35);
+        pickups.push({
+            type: giveMissile ? 'missile' : 'energy',
+            x: e.x + e.w / 2 - 7,
+            y: e.y + e.h / 2 - 7,
+            life: 14,
+            bob: 0
+        });
+    }
+
+    enemies.splice(index, 1);
+}
+
+function defeatBoss() {
+    sound.explosion(true);
+    screenShake = 20;
+    for (let i = 0; i < 60; i++) {
+        spawnParticles(
+            boss.x + Math.random() * boss.w,
+            boss.y + Math.random() * boss.h,
+            i % 2 === 0 ? '#ef4444' : '#fbbf24',
+            2
+        );
+    }
+    boss = null;
+    enemyBullets = [];
+    enemies = [];
+
+    setTimeout(() => {
+        gameState = 'VICTORY';
+        sound.fanfare();
+        const elapsedSec = Math.floor((performance.now() - gameStartTime) / 1000);
+        const mins = Math.floor(elapsedSec / 60);
+        const secs = elapsedSec % 60;
+        const pctItems = Math.round((collectedItems.size / 7) * 100);
+        const pctMap = Math.round((visitedRooms.size / WORLD_ROOMS.length) * 100);
+
+        document.getElementById('victory-stats').innerHTML = `
+            <div style="margin-bottom:8px;">СЛОЖНОСТЬ: <span style="color:#4ade80">${DIFFICULTIES[currentDifficulty].name}</span></div>
+            <div style="margin-bottom:8px;">ВРЕМЯ МИССИИ: <span style="color:#38bdf8">${mins}м ${secs}с</span></div>
+            <div style="margin-bottom:8px;">ИССЛЕДОВАНИЕ КАРТЫ: <span style="color:#4ade80">${pctMap}% (${visitedRooms.size}/${WORLD_ROOMS.length} зон)</span></div>
+            <div style="margin-bottom:8px;">СОБРАНО УЛУЧШЕНИЙ: <span style="color:#fbbf24">${pctItems}% (${collectedItems.size}/7)</span></div>
+            <div>УНИЧТОЖЕНО КСЕНОМОРФОВ: <span style="color:#f97316">${killsCount}</span></div>
+        `;
+        document.getElementById('victory-screen').classList.remove('hidden');
+    }, 1400);
+}
+
+function spawnParticles(x, y, color, count) {
+    for (let i = 0; i < count; i++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 1 + Math.random() * 4.5;
+        particles.push({
+            x, y,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color,
+            size: 2 + Math.random() * 3.5,
+            life: 0.25 + Math.random() * 0.35
+        });
+    }
+}
+
+function addFloatingText(x, y, text, color, centered = false) {
+    if (centered) {
+        if (color === '#ef4444' || color === '#f97316') sound.errorBuzz();
+        else if (color === '#4ade80') sound.approveChime();
+    }
+    floatingTexts.push({ x, y, text, color, centered, life: centered ? 1.8 : 1.3 });
+}
+
+// ============================================================================
+// 8. ОТРИСОВКА ГРАФИКИ, ПАРАЛЛАКС-ФОНА, ОСВЕЩЕНИЯ И HUD
+// ============================================================================
+function render() {
+    const logicalW = getRoomW();
+    const logicalH = getRoomH() + 64;
+    if (canvas.width !== logicalW || canvas.height !== logicalH) {
+        canvas.width = logicalW;
+        canvas.height = logicalH;
+    }
+
+    ctx.fillStyle = '#05060a';
+    ctx.fillRect(0, 0, logicalW, logicalH);
+
+    if (!currentRoom) return;
+
+    ctx.save();
+    const shakeX = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 2 : 0;
+    const shakeY = screenShake > 0 ? (Math.random() - 0.5) * screenShake * 2 : 0;
+    ctx.translate(shakeX, 64 + shakeY);
+
+    drawBackground();
+    if (currentRoom.ship) drawGunship(currentRoom.ship.x, currentRoom.ship.y);
+    drawTilesAndDoors();
+    drawRoomLever();
+    drawRoomItems();
+    drawPickups();
+    drawEnemies();
+    if (boss) drawBoss();
+    drawPlayer();
+    drawBulletsAndLighting();
+    drawParticlesAndText();
+
+    ctx.restore();
+    drawHUD();
+}
+
+function drawBackground() {
+    const z = ZONES[currentRoom.zone];
+    const rw = getRoomW(), rh = getRoomH();
+    const grad = ctx.createLinearGradient(0, 0, 0, rh);
+    grad.addColorStop(0, z.bgTop);
+    grad.addColorStop(1, z.bgBot);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, rw, rh);
+
+    const parallaxX = -player.x * 0.12;
+
+    if (z.stars) {
+        ctx.fillStyle = '#ffffff';
+        for (let i = 0; i < 60; i++) {
+            const sx = ((i * 173 + parallaxX * 0.4) % ROOM_W + ROOM_W) % ROOM_W;
+            const sy = (i * 97) % (ROOM_H - 120);
+            ctx.globalAlpha = 0.4 + Math.sin(globalTime * 3 + i) * 0.4;
+            ctx.fillRect(sx, sy, (i % 3 === 0) ? 2 : 1, (i % 3 === 0) ? 2 : 1);
+        }
+        ctx.globalAlpha = 1;
+
+        ctx.fillStyle = '#1e293b';
+        ctx.beginPath();
+        ctx.arc(740 + parallaxX * 0.3, 140, 58, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.ellipse(740 + parallaxX * 0.3, 140, 95, 16, -0.25, 0, Math.PI * 2);
+        ctx.stroke();
+    } else if (currentRoom.zone === 'CAVES') {
+        ctx.fillStyle = 'rgba(0, 240, 255, 0.08)';
+        for (let i = 0; i < 12; i++) {
+            const cx = ((i * 110 + parallaxX) % ROOM_W + ROOM_W) % ROOM_W;
+            ctx.beginPath();
+            ctx.moveTo(cx, ROOM_H);
+            ctx.lineTo(cx + 25, 180 + (i % 4) * 50);
+            ctx.lineTo(cx + 50, ROOM_H);
+            ctx.fill();
+        }
+    } else if (currentRoom.zone === 'RUINS') {
+        ctx.fillStyle = 'rgba(245, 158, 11, 0.07)';
+        for (let i = 0; i < 8; i++) {
+            const px = ((i * 145 + parallaxX) % ROOM_W + ROOM_W) % ROOM_W;
+            ctx.fillRect(px, 40, 36, ROOM_H - 80);
+            ctx.fillRect(px - 8, 40, 52, 16);
+        }
+    } else if (currentRoom.zone === 'BIOLAB') {
+        ctx.strokeStyle = 'rgba(16, 185, 129, 0.14)';
+        ctx.lineWidth = 8;
+        for (let i = 0; i < 6; i++) {
+            const tx = ((i * 180 + parallaxX) % ROOM_W + ROOM_W) % ROOM_W;
+            ctx.beginPath();
+            ctx.moveTo(tx, 0);
+            ctx.lineTo(tx, ROOM_H);
+            ctx.stroke();
+        }
+    }
+}
+
+function drawGunship(x, y) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(10, 48, 8, 16);
+    ctx.fillRect(78, 48, 8, 16);
+    ctx.fillStyle = '#ea580c';
+    ctx.beginPath();
+    ctx.moveTo(0, 38);
+    ctx.lineTo(24, 12);
+    ctx.lineTo(72, 12);
+    ctx.lineTo(96, 38);
+    ctx.lineTo(82, 52);
+    ctx.lineTo(14, 52);
+    ctx.closePath();
+    ctx.fill();
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(32, 18, 32, 12);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(4, 34, 8, 10);
+    ctx.fillRect(84, 34, 8, 10);
+    ctx.restore();
+}
+
+function drawTilesAndDoors() {
+    const z = ZONES[currentRoom.zone];
+
+    for (let r = 0; r < getRoomRows(); r++) {
+        for (let c = 0; c < getRoomCols(); c++) {
+            const ch = currentRoom.layout[r][c];
+            const tx = c * TILE_SIZE;
+            const ty = r * TILE_SIZE;
+
+            if (ch === '#' || ch === 'C') {
+                ctx.fillStyle = ch === 'C' ? '#0284c7' : z.tileMain;
+                ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+
+                ctx.strokeStyle = ch === 'C' ? '#7dd3fc' : z.tileHighlight;
+                ctx.lineWidth = 2;
+                ctx.strokeRect(tx + 1, ty + 1, TILE_SIZE - 2, TILE_SIZE - 2);
+
+                ctx.fillStyle = 'rgba(0,0,0,0.28)';
+                ctx.fillRect(tx + 6, ty + 6, 8, 8);
+                ctx.fillRect(tx + 18, ty + 18, 8, 8);
+            } else if (ch === 'R') {
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(tx, ty, TILE_SIZE, TILE_SIZE);
+                ctx.fillStyle = '#10b981';
+                ctx.fillRect(tx + 2, ty, TILE_SIZE - 4, 6);
+                const pulse = 0.25 + Math.sin(globalTime * 6) * 0.15;
+                ctx.fillStyle = `rgba(16, 185, 129, ${pulse})`;
+                ctx.fillRect(tx + 4, ty - 48, TILE_SIZE - 8, 48);
+            }
+        }
+    }
+
+    for (let d of roomDoors) {
+        if (d.type === 'open') continue;
+        const isOpen = d.openTimer > 0;
+        const dx = d.dir === 'left' ? 0 : getRoomW() - TILE_SIZE;
+        const dy = (d.row - 1) * TILE_SIZE;
+        const dh = TILE_SIZE * 3;
+
+        if (isOpen) {
+            ctx.fillStyle = 'rgba(56, 189, 248, 0.2)';
+            ctx.fillRect(dx + 10, dy, 12, dh);
+            continue;
+        }
+
+        const doorColor = d.type === 'red' ? '#ef4444' : '#38bdf8';
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(dx + 6, dy, 20, dh);
+
+        ctx.fillStyle = d.flashTimer > 0 ? '#ffffff' : doorColor;
+        const domeX = d.dir === 'left' ? dx + 18 : dx + 2;
+        ctx.fillRect(domeX, dy + 4, 12, dh - 8);
+
+        ctx.shadowColor = doorColor;
+        ctx.shadowBlur = 12;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(domeX + 2, dy + 8, 8, dh - 16);
+        ctx.shadowBlur = 0;
+    }
+}
+
+function drawRoomLever() {
+    if (!currentRoom.lever) return;
+    const lv = currentRoom.lever;
+    const isOn = activatedLevers.has(currentRoom.id);
+
+    ctx.save();
+    // Base pedestal
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(lv.x + 4, lv.y + 24, 20, 8);
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(lv.x + 8, lv.y + 20, 12, 6);
+
+    // Lever shaft
+    ctx.strokeStyle = '#cbd5e1';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(lv.x + 14, lv.y + 22);
+    ctx.lineTo(isOn ? lv.x + 24 : lv.x + 4, lv.y + 6);
+    ctx.stroke();
+
+    // Lever handle orb
+    const col = isOn ? '#4ade80' : '#ef4444';
+    ctx.shadowColor = col;
+    ctx.shadowBlur = 10;
+    ctx.fillStyle = col;
+    ctx.beginPath();
+    ctx.arc(isOn ? lv.x + 24 : lv.x + 4, lv.y + 6, 5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+}
+
+function drawRoomItems() {
+    for (let item of currentRoom.items) {
+        if (collectedItems.has(item.id)) continue;
+        const bobY = item.y + Math.sin(globalTime * 4) * 4;
+
+        ctx.fillStyle = '#64748b';
+        ctx.fillRect(item.x + 2, item.y + 26, 24, 6);
+
+        const colorMap = {
+            morph: '#38bdf8',
+            missiles: '#f97316',
+            missile_pack: '#fb923c',
+            spacejump: '#a855f7',
+            plasma: '#4ade80',
+            etank: '#facc15'
+        };
+        const col = colorMap[item.type] || '#38bdf8';
+
+        ctx.save();
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 15;
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(item.x + 14, bobY + 12, 11, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(item.x + 11, bobY + 9, 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+function drawPickups() {
+    for (let p of pickups) {
+        const py = p.y + Math.sin(p.bob) * 3;
+        const col = p.type === 'energy' ? '#38bdf8' : '#f97316';
+        ctx.fillStyle = col;
+        ctx.beginPath();
+        ctx.arc(p.x + 8, py + 8, 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = '#fff';
+        ctx.fillRect(p.x + 6, py + 6, 4, 4);
+    }
+}
+
+function drawEnemies() {
+    for (let e of enemies) {
+        if (e.type === 'zoomer') {
+            ctx.fillStyle = '#991b1b';
+            ctx.beginPath();
+            ctx.arc(e.x + e.w / 2, e.y + e.h - 4, 13, Math.PI, 0);
+            ctx.fill();
+
+            ctx.fillStyle = '#facc15';
+            const spikeOffset = Math.sin(e.anim) * 2;
+            ctx.fillRect(e.x + 5, e.y + 2 + spikeOffset, 4, 6);
+            ctx.fillRect(e.x + 12, e.y - 1 - spikeOffset, 4, 7);
+            ctx.fillRect(e.x + 19, e.y + 2 + spikeOffset, 4, 6);
+
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(e.vx > 0 ? e.x + 18 : e.x + 4, e.y + 12, 5, 4);
+        } else if (e.type === 'metroid') {
+            const pulse = Math.sin(globalTime * 8) * 2;
+            ctx.save();
+            ctx.fillStyle = 'rgba(74, 222, 128, 0.45)';
+            ctx.strokeStyle = '#4ade80';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.ellipse(e.x + 16, e.y + 13, 16 + pulse, 12 - pulse * 0.5, 0, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(e.x + 11, e.y + 12, 4, 0, Math.PI * 2);
+            ctx.arc(e.x + 21, e.y + 12, 4, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(e.x + 7, e.y + 23, 3, 6);
+            ctx.fillRect(e.x + 22, e.y + 23, 3, 6);
+            ctx.restore();
+        } else if (e.type === 'turret') {
+            ctx.fillStyle = '#475569';
+            ctx.fillRect(e.x + 2, e.y, e.w - 4, 12);
+            ctx.fillStyle = '#ef4444';
+            ctx.beginPath();
+            ctx.arc(e.x + e.w / 2, e.y + 16, 9, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(e.x + e.w / 2 - 2, e.y + 14, 4, 4);
+        }
+    }
+}
+
+function drawBoss() {
+    ctx.save();
+    const cx = boss.x + boss.w / 2;
+    const cy = boss.y + boss.h / 2;
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(boss.headAngle);
+    ctx.scale(boss.headScale, boss.headScale);
+
+    const p = Math.sin(boss.pulse) * 4;
+    ctx.fillStyle = boss.hurtTimer > 0 ? '#ffffff' : (boss.phase === 2 ? '#dc2626' : '#f43f5e');
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 40 + p, 34 - p * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.strokeStyle = '#fda4af';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.arc(-10, -7, 12, 0, Math.PI);
+    ctx.arc(10, 5, 14, Math.PI, Math.PI * 2);
+    ctx.stroke();
+
+    const eyeDir = player.x < cx ? -1 : 1;
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(eyeDir * 16, 0, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#000';
+    ctx.beginPath();
+    ctx.arc(eyeDir * 19, 0, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const barW = 460;
+    const barX = (getRoomW() - barW) / 2;
+    const barY = getRoomH() - 36;
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+    ctx.fillRect(barX - 4, barY - 18, barW + 8, 30);
+    ctx.fillStyle = '#ef4444';
+    ctx.fillRect(barX, barY, barW * (boss.hp / boss.maxHp), 10);
+    ctx.strokeStyle = '#fca5a5';
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX, barY, barW, 10);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '10px "Press Start 2P"';
+    ctx.fillText('МАТЕРИНСКИЙ КИБЕР-МОЗГ', barX, barY - 5);
+    ctx.restore();
+}
+
+function drawPlayer() {
+    if (player.invulnTimer > 0 && Math.floor(player.invulnTimer * 18) % 2 === 0) {
+        return;
+    }
+
+    ctx.save();
+    if (player.isMorph) {
+        const cx = player.x + 11;
+        const cy = player.y + 11;
+        ctx.translate(cx, cy);
+        ctx.rotate(player.x * 0.12);
+
+        ctx.fillStyle = '#ea580c';
+        ctx.beginPath();
+        ctx.arc(0, 0, 10, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.strokeStyle = '#38bdf8';
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(0, 0, 6, 0, Math.PI * 1.4);
+        ctx.stroke();
+
+        ctx.fillStyle = '#4ade80';
+        ctx.fillRect(-2, -2, 4, 4);
+        ctx.restore();
+        return;
+    }
+
+    const px = Math.round(player.x);
+    const py = Math.round(player.y);
+    const f = player.facing;
+
+    const legSwing = player.onGround ? Math.sin(player.animFrame) * 5 : 4;
+    ctx.fillStyle = '#eab308';
+    ctx.fillRect(px + 4 - legSwing, py + 30, 6, 16);
+    ctx.fillRect(px + 12 + legSwing, py + 30, 6, 16);
+
+    ctx.fillStyle = '#ea580c';
+    ctx.fillRect(px + 3, py + 14, 16, 17);
+    ctx.beginPath();
+    ctx.arc(px + 3, py + 16, 6, 0, Math.PI * 2);
+    ctx.arc(px + 19, py + 16, 6, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.fillStyle = '#dc2626';
+    ctx.fillRect(px + 4, py, 14, 13);
+    ctx.fillStyle = '#4ade80';
+    ctx.fillRect(f === 1 ? px + 11 : px + 4, py + 4, 7, 4);
+
+    ctx.fillStyle = player.hasPlasma ? '#16a34a' : '#0284c7';
+    if (player.aimUp) {
+        ctx.fillRect(f === 1 ? px + 14 : px + 2, py - 2, 6, 14);
+    } else if (player.aimDown) {
+        ctx.fillRect(f === 1 ? px + 14 : px + 2, py + 24, 6, 14);
+    } else {
+        ctx.fillRect(f === 1 ? px + 14 : px - 4, py + 16, 12, 7);
+    }
+
+    ctx.restore();
+}
+
+function drawBulletsAndLighting() {
+    for (let b of bullets) {
+        ctx.save();
+        if (b.isMissile) {
+            ctx.fillStyle = '#f97316';
+            ctx.shadowColor = '#f97316';
+            ctx.shadowBlur = 12;
+            ctx.fillRect(b.x - 4, b.y - 3, 12, 6);
+            ctx.fillStyle = '#fef08a';
+            ctx.fillRect(b.x - 2, b.y - 1, 6, 2);
+        } else if (b.isPlasma) {
+            ctx.fillStyle = '#4ade80';
+            ctx.shadowColor = '#4ade80';
+            ctx.shadowBlur = 14;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, 6, 0, Math.PI * 2);
+            ctx.fill();
+        } else {
+            ctx.fillStyle = '#38bdf8';
+            ctx.shadowColor = '#38bdf8';
+            ctx.shadowBlur = 10;
+            ctx.beginPath();
+            ctx.arc(b.x, b.y, 4.5, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+    }
+
+    for (let eb of enemyBullets) {
+        ctx.save();
+        ctx.fillStyle = eb.isBoss ? '#f43f5e' : '#fbbf24';
+        ctx.shadowColor = '#ef4444';
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(eb.x, eb.y, eb.isBoss ? 7 : 5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+    }
+}
+
+function drawParticlesAndText() {
+    for (let pt of particles) {
+        ctx.fillStyle = pt.color;
+        ctx.globalAlpha = Math.max(0, pt.life * 2);
+        ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+    }
+    ctx.globalAlpha = 1;
+
+    ctx.font = '13px "Press Start 2P"';
+    for (let ft of floatingTexts) {
+        ctx.save();
+        ctx.fillStyle = ft.color;
+        ctx.globalAlpha = Math.min(1, ft.life * 1.5);
+        if (ft.centered) {
+            ctx.textAlign = 'center';
+            ctx.font = '18px "Press Start 2P"';
+        } else {
+            ctx.textAlign = 'left';
+        }
+        ctx.fillText(ft.text, ft.x, ft.y);
+        ctx.restore();
+    }
+}
+
+// ============================================================================
+// 9. ВЕРХНИЙ РЕТРО-HUD И МИНИКАРТА
+// ============================================================================
+function drawHUD() {
+    const rw = getRoomW();
+    ctx.fillStyle = '#070b14';
+    ctx.fillRect(0, 0, rw, 64);
+    ctx.strokeStyle = '#1e293b';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(0, 63);
+    ctx.lineTo(rw, 63);
+    ctx.stroke();
+
+    // 1. Энергия
+    ctx.fillStyle = '#38bdf8';
+    ctx.font = '11px "Press Start 2P"';
+    ctx.fillText('ЭНЕРГИЯ', 18, 22);
+
+    const baseHp = DIFFICULTIES[currentDifficulty].startHp;
+    const extraTanks = Math.max(0, Math.floor((player.maxHp - baseHp) / 100));
+    const activeTanks = Math.max(0, Math.floor((player.hp - 1) / 100));
+    for (let t = 0; t < extraTanks; t++) {
+        ctx.fillStyle = t < activeTanks ? '#facc15' : '#334155';
+        ctx.fillRect(112 + t * 16, 11, 12, 12);
+    }
+
+    const displayHp = String(Math.max(0, Math.ceil(player.hp))).padStart(3, '0');
+    ctx.fillStyle = player.hp <= 30 ? '#ef4444' : '#ffffff';
+    ctx.font = '18px "Press Start 2P"';
+    ctx.fillText(displayHp, 18, 48);
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(85, 34, 120, 14);
+    ctx.fillStyle = player.hp <= 30 ? '#ef4444' : '#38bdf8';
+    ctx.fillRect(85, 34, 120 * Math.min(1, player.hp / player.maxHp), 14);
+
+    // 2. Ракеты
+    ctx.fillStyle = '#f97316';
+    ctx.font = '11px "Press Start 2P"';
+    ctx.fillText('РАКЕТЫ', 230, 22);
+    ctx.fillStyle = player.hasMissiles ? '#ffffff' : '#475569';
+    ctx.font = '16px "Press Start 2P"';
+    const mText = player.hasMissiles
+        ? `${String(player.missiles).padStart(2, '0')}/${player.maxMissiles}`
+        : '--/--';
+    ctx.fillText(mText, 230, 48);
+
+    // 3. Название локации и значки улучшений
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '9px "Press Start 2P"';
+    ctx.fillText(currentRoom.title, 355, 20);
+
+    const badges = [
+        { label: 'ШАР', active: player.hasMorph, col: '#38bdf8' },
+        { label: 'РКТ', active: player.hasMissiles, col: '#f97316' },
+        { label: 'ПРЖ+', active: player.hasSpaceJump, col: '#a855f7' },
+        { label: 'ПЛЗМ', active: player.hasPlasma, col: '#4ade80' }
+    ];
+    badges.forEach((b, idx) => {
+        const bx = 355 + idx * 54;
+        ctx.fillStyle = b.active ? b.col : '#1e293b';
+        ctx.fillRect(bx, 30, 48, 20);
+        ctx.fillStyle = b.active ? '#05060a' : '#475569';
+        ctx.font = '8px "Press Start 2P"';
+        ctx.fillText(b.label, bx + 6, 44);
+    });
+
+    // 3.5. Счётчик оставшихся врагов
+    const totalWorldEnemies = WORLD_ROOMS.reduce((s, r) => s + r.enemies.length, 0) + 1;
+    const totalKilledAll = killedEnemies.size + (currentRoom.hasBoss && !boss ? 1 : 0);
+    const totalLeft = Math.max(0, totalWorldEnemies - totalKilledAll);
+    const roomLeft = enemies.length + (boss ? 1 : 0);
+    ctx.fillStyle = '#f87171';
+    ctx.font = '9px "Press Start 2P"';
+    ctx.fillText('ОСТАЛОСЬ ВРАГОВ', 595, 22);
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '11px "Press Start 2P"';
+    ctx.fillText(`КОМН:${roomLeft} ВСЕГО:${totalLeft}`, 595, 44);
+
+    // 4. Миникарта
+    drawMinimap(rw - 140, 8);
+}
+
+function drawMinimap(startX, startY) {
+    const cellW = 28;
+    const cellH = 12;
+
+    ctx.fillStyle = '#020617';
+    ctx.fillRect(startX - 4, startY - 4, cellW * 4 + 8, cellH * 4 + 8);
+    ctx.strokeStyle = '#334155';
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(startX - 4, startY - 4, cellW * 4 + 8, cellH * 4 + 8);
+
+    for (let r of WORLD_ROOMS) {
+        if (!visitedRooms.has(r.id)) continue;
+        const rx = startX + r.gx * cellW;
+        const ry = startY + r.gy * cellH;
+
+        const isCurrent = r.id === currentRoom.id;
+        if (isCurrent) {
+            ctx.fillStyle = Math.floor(globalTime * 5) % 2 === 0 ? '#38bdf8' : '#ffffff';
+        } else if (r.hasBoss) {
+            ctx.fillStyle = '#ef4444';
+        } else {
+            ctx.fillStyle = '#1d4ed8';
+        }
+        ctx.fillRect(rx + 1, ry + 1, cellW - 2, cellH - 2);
+
+        const hasRecharge = r.layout.some(row => row.includes('R'));
+        if (hasRecharge && !isCurrent) {
+            ctx.fillStyle = '#4ade80';
+            ctx.fillRect(rx + cellW / 2 - 2, ry + cellH / 2 - 2, 4, 4);
+        }
+
+        for (let d of r.doors) {
+            ctx.fillStyle = d.type === 'red' ? '#ef4444' : '#7dd3fc';
+            if (d.dir === 'right') ctx.fillRect(rx + cellW - 2, ry + 4, 3, 4);
+            if (d.dir === 'left') ctx.fillRect(rx - 1, ry + 4, 3, 4);
+            if (d.dir === 'down') ctx.fillRect(rx + 12, ry + cellH - 2, 4, 3);
+        }
+    }
+}
+
+// ============================================================================
+// 10. ГЛАВНЫЙ ИГРОВОЙ ЦИКЛ, ВЫБОР СЛОЖНОСТИ И МУЛЬТИТАЧ-УПРАВЛЕНИЕ
+// ============================================================================
+function gameLoop(timestamp) {
+    const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+    lastTime = timestamp;
+    globalTime += dt;
+
+    if (gameState === 'PLAYING') {
+        updatePlayer(dt);
+        updateWorld(dt);
+    }
+
+    render();
+    requestAnimationFrame(gameLoop);
+}
+
+function selectDifficulty(diffId) {
+    currentDifficulty = diffId;
+    document.querySelectorAll('.diff-btn').forEach(btn => {
+        btn.classList.remove('active-easy', 'active-normal', 'active-hard');
+        if (btn.getAttribute('data-diff') === diffId) {
+            btn.classList.add(`active-${diffId}`);
+        }
+    });
+    document.getElementById('diff-desc').innerText = DIFFICULTIES[diffId].desc;
+    document.getElementById('pause-diff-label').innerText = `СЛОЖНОСТЬ: ${DIFFICULTIES[diffId].name}`;
+
+    // Если игрок переключил сложность во время паузы — обновляем макс. HP и текущих врагов
+    if (player && player.maxHp) {
+        const d = DIFFICULTIES[diffId];
+        const extraTanks = Math.max(0, Math.floor((player.maxHp - 99) / 100));
+        player.maxHp = d.startHp + extraTanks * 100;
+        if (player.hp > player.maxHp) player.hp = player.maxHp;
+    }
+}
+
+document.querySelectorAll('.diff-btn').forEach(btn => {
+    btn.addEventListener('click', () => {
+        selectDifficulty(btn.getAttribute('data-diff'));
+    });
+});
+
+const btnSuperJump = document.getElementById('btn-super-jump');
+btnSuperJump.addEventListener('click', () => {
+    superJumpEnabled = !superJumpEnabled;
+    btnSuperJump.classList.toggle('active', superJumpEnabled);
+    btnSuperJump.setAttribute('aria-pressed', String(superJumpEnabled));
+    btnSuperJump.innerText = superJumpEnabled ? 'Супер-Прыжок: ВКЛ' : 'Супер-Прыжок: ВЫКЛ';
+});
+
+const btnDevGod = document.getElementById('btn-dev-god');
+btnDevGod.addEventListener('click', () => {
+    devGodMode = !devGodMode;
+    btnDevGod.classList.toggle('active', devGodMode);
+    btnDevGod.innerText = devGodMode ? 'Бессмертие: ВКЛ' : 'Бессмертие: ВЫКЛ';
+});
+
+const btnDevSkip = document.getElementById('btn-dev-skip');
+btnDevSkip.addEventListener('click', () => {
+    devSkipGuardians = !devSkipGuardians;
+    btnDevSkip.classList.toggle('active', devSkipGuardians);
+    btnDevSkip.innerText = devSkipGuardians ? 'Проход до босса без убийства стражей: ВКЛ' : 'Проход до босса без убийства стражей: ВЫКЛ';
+});
+
+const btnDevUnlock = document.getElementById('btn-dev-unlock');
+btnDevUnlock.addEventListener('click', () => {
+    devUnlockAll = !devUnlockAll;
+    btnDevUnlock.classList.toggle('active', devUnlockAll);
+    btnDevUnlock.innerText = devUnlockAll ? 'Разблокировка всех способностей: ВКЛ' : 'Разблокировка всех способностей: ВЫКЛ';
+});
+
+const btnPhoneMode = document.getElementById('btn-phone-mode');
+btnPhoneMode.addEventListener('click', () => {
+    phoneModeEnabled = !phoneModeEnabled;
+    btnPhoneMode.classList.toggle('active', phoneModeEnabled);
+    btnPhoneMode.setAttribute('aria-pressed', String(phoneModeEnabled));
+    btnPhoneMode.innerText = phoneModeEnabled ? 'Телефонный режим: ВКЛ' : 'Телефонный режим: ВЫКЛ';
+});
+
+function syncAudioButtons() {
+    document.querySelectorAll('.btn-toggle-sfx').forEach(btn => {
+        btn.innerText = sound.sfxMuted ? 'ЗВУК ИГРЫ: ВЫКЛ' : 'ЗВУК ИГРЫ: ВКЛ';
+        btn.classList.toggle('off', sound.sfxMuted);
+    });
+    document.querySelectorAll('.btn-toggle-music').forEach(btn => {
+        btn.innerText = sound.musicMuted ? 'МУЗЫКА: ВЫКЛ' : 'МУЗЫКА: ВКЛ';
+        btn.classList.toggle('off', sound.musicMuted);
+    });
+}
+
+document.querySelectorAll('.btn-toggle-sfx').forEach(btn => {
+    btn.addEventListener('click', () => {
+        sound.toggleSfx();
+        syncAudioButtons();
+    });
+});
+
+document.querySelectorAll('.btn-toggle-music').forEach(btn => {
+    btn.addEventListener('click', () => {
+        sound.toggleMusic();
+        syncAudioButtons();
+    });
+});
+
+function updatePauseUpgradesList() {
+    const list = [
+        `Морфо-шар: ${player.hasMorph ? '✅ УСТАНОВЛЕН' : '❌ НЕ НАЙДЕН'}`,
+        `Ракеты: ${player.hasMissiles ? '✅ УСТАНОВЛЕНЫ' : '❌ НЕ НАЙДЕНЫ'}`,
+        `Ускоритель прыжка: ${player.hasSpaceJump ? '✅ УСТАНОВЛЕН' : '❌ НЕ НАЙДЕН'}`,
+        `Плазменный луч: ${player.hasPlasma ? '✅ УСТАНОВЛЕН' : '❌ НЕ НАЙДЕН'}`
+    ];
+    document.getElementById('pause-upgrades').innerHTML = list.join(' &nbsp;|&nbsp; ');
+}
+
+// Обработка мультитача на левой 4-кнопочной панели [▲] [◄] [►] [▼]
+// Позволяет плавно скользить пальцем между кнопками влево/вправо и одновременно жать кнопки справа
+const dpadStrip = document.getElementById('dpad-strip');
+const dpadButtons = Array.from(dpadStrip.querySelectorAll('.dpad-btn'));
+
+function updateDpadFromTouches(e) {
+    const prevDown = touchState.down;
+    touchState.up = false;
+    touchState.left = false;
+    touchState.right = false;
+    touchState.down = false;
+
+    const touches = e.touches ? Array.from(e.touches) : [];
+    for (let t of touches) {
+        const el = document.elementFromPoint(t.clientX, t.clientY);
+        const btn = el ? el.closest('.dpad-btn') : null;
+        if (btn) {
+            const dir = btn.getAttribute('data-dir');
+            if (dir) touchState[dir] = true;
+        }
+    }
+
+    // Двойное нажатие на [▼] включает Морфо-шар
+    if (touchState.down && !prevDown && gameState === 'PLAYING') {
+        const now = performance.now();
+        if (now - lastDownPressTime < 320) {
+            toggleMorphBall();
+        }
+        lastDownPressTime = now;
+    }
+
+    // Визуальная подсветка нажатых кнопок
+    dpadButtons.forEach(btn => {
+        const dir = btn.getAttribute('data-dir');
+        btn.classList.toggle('pressed', !!touchState[dir]);
+    });
+}
+
+dpadStrip.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    updateDpadFromTouches(e);
+}, { passive: false });
+
+dpadStrip.addEventListener('touchmove', (e) => {
+    e.preventDefault();
+    updateDpadFromTouches(e);
+}, { passive: false });
+
+dpadStrip.addEventListener('touchend', (e) => {
+    e.preventDefault();
+    updateDpadFromTouches(e);
+}, { passive: false });
+
+dpadStrip.addEventListener('touchcancel', (e) => {
+    e.preventDefault();
+    updateDpadFromTouches(e);
+}, { passive: false });
+
+// Поддержка клика мышью на D-pad для тестирования на ПК
+dpadButtons.forEach(btn => {
+    const dir = btn.getAttribute('data-dir');
+    btn.addEventListener('mousedown', (e) => {
+        e.preventDefault();
+        touchState[dir] = true;
+        btn.classList.add('pressed');
+        if (dir === 'down' && gameState === 'PLAYING') {
+            const now = performance.now();
+            if (now - lastDownPressTime < 320) toggleMorphBall();
+            lastDownPressTime = now;
+        }
+    });
+    const clearMouse = () => {
+        touchState[dir] = false;
+        btn.classList.remove('pressed');
+    };
+    btn.addEventListener('mouseup', clearMouse);
+    btn.addEventListener('mouseleave', clearMouse);
+});
+
+// Правый нижний кластер кнопок действий (Прыжок, Огонь, Ракета, Шар)
+document.querySelectorAll('.act-btn').forEach(btn => {
+    const act = btn.getAttribute('data-act');
+
+    const triggerStart = (e) => {
+        e.preventDefault();
+        btn.classList.add('pressed');
+        if (gameState !== 'PLAYING') return;
+        if (act === 'jump') playerJump();
+        if (act === 'shoot') playerShoot(false);
+        if (act === 'missile') playerShoot(true);
+        if (act === 'morph') toggleMorphBall();
+    };
+
+    const triggerEnd = (e) => {
+        e.preventDefault();
+        btn.classList.remove('pressed');
+        if (act === 'jump' && gameState === 'PLAYING') {
+            releaseJump();
+        }
+    };
+
+    btn.addEventListener('touchstart', triggerStart, { passive: false });
+    btn.addEventListener('touchend', triggerEnd, { passive: false });
+    btn.addEventListener('touchcancel', triggerEnd, { passive: false });
+    btn.addEventListener('mousedown', triggerStart);
+    btn.addEventListener('mouseup', triggerEnd);
+    btn.addEventListener('mouseleave', () => btn.classList.remove('pressed'));
+});
+
+// Клавиатура
+window.addEventListener('keydown', (e) => {
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+        e.preventDefault();
+    }
+
+    if (!keys[e.code]) {
+        if (gameState === 'PLAYING') {
+            if (e.code === 'KeyZ' || e.code === 'KeyK' || e.code === 'Space') {
+                playerJump();
+            } else if (e.code === 'KeyX' || e.code === 'KeyJ' || e.code === 'Enter') {
+                playerShoot(false);
+            } else if (e.code === 'KeyV' || e.code === 'KeyE' || e.code === 'KeyL' || e.code === 'ShiftLeft' || e.code === 'ShiftRight') {
+                playerShoot(true);
+            } else if (e.code === 'KeyC') {
+                toggleMorphBall();
+            } else if (e.code === 'ArrowDown' || e.code === 'KeyS') {
+                const now = performance.now();
+                if (now - lastDownPressTime < 280) {
+                    toggleMorphBall();
+                }
+                lastDownPressTime = now;
+            }
+        }
+
+        if (e.code === 'KeyP' || e.code === 'Escape') {
+            if (gameState === 'PLAYING') {
+                gameState = 'PAUSED';
+                selectDifficulty(currentDifficulty);
+                updatePauseUpgradesList();
+                document.getElementById('pause-screen').classList.remove('hidden');
+            } else if (gameState === 'PAUSED') {
+                gameState = 'PLAYING';
+                document.getElementById('pause-screen').classList.add('hidden');
+            }
+        }
+
+        if (e.code === 'KeyR' && (gameState === 'GAMEOVER' || gameState === 'VICTORY')) {
+            document.getElementById('gameover-screen').classList.add('hidden');
+            document.getElementById('victory-screen').classList.add('hidden');
+            resetGame();
+            gameState = 'PLAYING';
+        }
+    }
+
+    keys[e.code] = true;
+});
+
+window.addEventListener('keyup', (e) => {
+    keys[e.code] = false;
+    if (gameState === 'PLAYING') {
+        if (e.code === 'KeyZ' || e.code === 'KeyK' || e.code === 'Space') {
+            releaseJump();
+        }
+    }
+});
+
+// Мышь на Canvas
+canvas.addEventListener('mousedown', (e) => {
+    if (gameState !== 'PLAYING') return;
+    if (e.button === 0) playerShoot(false);
+    if (e.button === 2) playerShoot(true);
+});
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+// Кнопки интерфейса
+document.getElementById('btn-start').addEventListener('click', () => {
+    sound.init();
+    document.getElementById('start-screen').classList.add('hidden');
+    document.getElementById('top-controls').classList.remove('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+});
+
+document.getElementById('btn-mute').addEventListener('click', () => {
+    const isMuted = sound.toggleMute();
+    document.getElementById('btn-mute').innerText = isMuted ? 'ЗВУК: ВЫКЛ' : 'ЗВУК: ВКЛ';
+});
+
+document.getElementById('btn-toggle-touch').addEventListener('click', () => {
+    const tc = document.getElementById('touch-controls');
+    const btn = document.getElementById('btn-toggle-touch');
+    tc.classList.toggle('force-show');
+    btn.classList.toggle('active');
+});
+
+document.getElementById('btn-pause').addEventListener('click', () => {
+    if (gameState === 'PLAYING') {
+        gameState = 'PAUSED';
+        selectDifficulty(currentDifficulty);
+        updatePauseUpgradesList();
+        document.getElementById('pause-screen').classList.remove('hidden');
+    } else if (gameState === 'PAUSED') {
+        gameState = 'PLAYING';
+        document.getElementById('pause-screen').classList.add('hidden');
+    }
+});
+
+document.getElementById('btn-resume').addEventListener('click', () => {
+    gameState = 'PLAYING';
+    document.getElementById('pause-screen').classList.add('hidden');
+});
+
+document.getElementById('btn-restart-pause').addEventListener('click', () => {
+    document.getElementById('pause-screen').classList.add('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+});
+
+document.getElementById('btn-menu-pause').addEventListener('click', () => {
+    document.getElementById('pause-screen').classList.add('hidden');
+    document.getElementById('top-controls').classList.add('hidden');
+    document.getElementById('start-screen').classList.remove('hidden');
+    resetGame();
+    gameState = 'START';
+});
+
+document.getElementById('btn-retry').addEventListener('click', () => {
+    document.getElementById('gameover-screen').classList.add('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+});
+
+document.getElementById('btn-play-again').addEventListener('click', () => {
+    document.getElementById('victory-screen').classList.add('hidden');
+    resetGame();
+    gameState = 'PLAYING';
+});
+
+window.onload = function () {
+    selectDifficulty('easy');
+    resetGame();
+    gameState = 'START';
+    lastTime = performance.now();
+    requestAnimationFrame(gameLoop);
+};
+</script>
+</body>
+</html>
