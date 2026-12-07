@@ -1,0 +1,26 @@
+# Системные файлы
+.DS_Store
+.AppleDouble
+.LSOverride
+Thumbs.db
+ehthumbs.db
+desktop.ini
+
+# Редакторы и IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Временные файлы, кэш и логи
+*.log
+*.tmp
+*.bak
+.cache/
+
+# Локальные зависимости и сборки (если будут использоваться)
+node_modules/
+dist/
+.env
+.env.local
